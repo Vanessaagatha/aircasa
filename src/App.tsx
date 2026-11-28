@@ -60,7 +60,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <SettingsProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <AuthProvider>
           <HouseholdProvider>
             <RoomsProvider>
