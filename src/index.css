@@ -1,0 +1,198 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * AirCasa design tokens.
+ * Base: ivory canvas, white surfaces, forest green primary (token name "breeze"),
+ * teal for humidity/environment (token name "mist"), soft sage for home fills
+ * (token name "linen"), ochre for warnings, clay for errors. Token names were
+ * kept from the earlier build so no component class had to change.
+ */
+@theme {
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Ivory canvas, white surfaces, warm neutral greys */
+  --color-canvas: #f7f6f1;
+  --color-surface: #ffffff;
+  --color-ink: #1c2620;
+  --color-ink-soft: #48534c;
+  --color-ink-muted: #737d76;
+  --color-line: #e6e4dc;
+  --color-line-strong: #d4d2c7;
+
+  /* "breeze" token name kept for compatibility; values are now AirCasa forest green */
+  --color-breeze-50: #f0f5f1;
+  --color-breeze-100: #dde9e0;
+  --color-breeze-200: #bdd4c3;
+  --color-breeze-300: #93b89c;
+  --color-breeze-400: #5f9470;
+  --color-breeze-500: #3d7a52;
+  --color-breeze-600: #2f6643;
+  --color-breeze-700: #255437;
+  --color-breeze-800: #1e4530;
+  --color-breeze-900: #163626;
+
+  /* "linen" now soft sage: home illustrations, floors, quiet fills */
+  --color-linen-50: #f3f5ef;
+  --color-linen-100: #e6ebdf;
+  --color-linen-300: #c3cdb5;
+  --color-linen-500: #8e9c7c;
+
+  /* "mist" now teal: humidity, environment and information */
+  --color-mist-50: #edf6f4;
+  --color-mist-100: #d3ebe6;
+  --color-mist-200: #a9d6cd;
+  --color-mist-400: #4fa596;
+  --color-mist-500: #2a8a7b;
+  --color-mist-700: #1d6358;
+
+  --color-ochre-50: #fbf6ea;
+  --color-ochre-100: #f5e7c6;
+  --color-ochre-300: #e0bb6c;
+  --color-ochre-500: #b7862f;
+  --color-ochre-700: #7f5a1a;
+
+  /* forecast series: kept distinct from indoor (green) and humidity (teal) */
+  --color-forecast-500: #7a5fb0;
+  --color-forecast-700: #604896;
+  --color-forecast-50: #f3f0f9;
+
+  --color-clay-50: #fbf0ed;
+  --color-clay-100: #f5d9d1;
+  --color-clay-500: #b4533c;
+  --color-clay-700: #873a28;
+
+  --shadow-card: 0 1px 2px rgb(28 38 32 / 0.04), 0 4px 16px -6px rgb(28 38 32 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(28 38 32 / 0.05), 0 16px 40px -12px rgb(28 38 32 / 0.18);
+
+  --animate-fade-up: fade-up 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Dark theme: same token names, re-stepped for a dark surface. */
+:root.dark {
+  --color-canvas: #0e1411;
+  --color-surface: #151d18;
+  --color-ink: #e6ede8;
+  --color-ink-soft: #b5c2b9;
+  --color-ink-muted: #84928a;
+  --color-line: #233029;
+  --color-line-strong: #304037;
+
+  --color-breeze-50: #12211a;
+  --color-breeze-100: #172b21;
+  --color-breeze-200: #1f3d2d;
+  --color-breeze-300: #2c5940;
+  --color-breeze-400: #3f7d59;
+  --color-breeze-500: #5ea67a;
+  --color-breeze-600: #7fc098;
+  --color-breeze-700: #a6d8b8;
+  --color-breeze-800: #2f7a4e;
+  --color-breeze-900: #3a8c5c;
+
+  --color-linen-50: #1a1d16;
+  --color-linen-100: #242a1f;
+  --color-linen-300: #4c5840;
+  --color-linen-500: #a5b394;
+
+  --color-mist-50: #0f2220;
+  --color-mist-100: #13302c;
+  --color-mist-200: #1c4741;
+  --color-mist-400: #4fb3a2;
+  --color-mist-500: #62c4b3;
+  --color-mist-700: #9fe0d4;
+
+  --color-ochre-50: #251d10;
+  --color-ochre-100: #3a2c14;
+  --color-ochre-300: #7d6026;
+  --color-ochre-500: #d9a84e;
+  --color-ochre-700: #ecc77d;
+
+  --color-forecast-500: #a68be0;
+  --color-forecast-700: #bfa8f0;
+  --color-forecast-50: #211a33;
+
+  --color-clay-50: #2b1611;
+  --color-clay-100: #4a241b;
+  --color-clay-500: #e07a62;
+  --color-clay-700: #f2a895;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px -6px rgb(0 0 0 / 0.4);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 16px 40px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Compact layout tightens spacing slightly */
+:root.compact {
+  font-size: 15px;
+}
+
+:root.reduce-motion *,
+:root.reduce-motion *::before,
+:root.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-breeze-500);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Range input styling */
+input[type='range'] {
+  accent-color: var(--color-breeze-700);
+}
+
+/* Recharts: quieter defaults */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--color-ink-muted);
+  font-size: 11px;
+}
+.recharts-surface:focus,
+.recharts-wrapper:focus,
+.recharts-sector:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
