@@ -187,6 +187,8 @@ function EdaSection() {
   const C = useChartTheme()
   const axis = axisPropsFor(C)
   const [trend, setTrend] = useState<'daily' | 'hourly'>('daily')
+  // one element type for Recharts (daily rows use `date`, hourly rows use `hour`)
+  const trendData: Record<string, string | number>[] = trend === 'daily' ? EDA.daily : EDA.hourly
   const histData = EDA.histogram.map((b) => ({ ...b, label: `${b.from.toFixed(1)}`, outlier: b.from >= EDA.t2.upperFence }))
   const corr = EDA.correlationWithTarget
 
@@ -247,7 +249,7 @@ function EdaSection() {
           />
           <div className="h-[260px] p-5 pt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trend === 'daily' ? EDA.daily : EDA.hourly} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
+              <LineChart data={trendData} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis
                   dataKey={trend === 'daily' ? 'date' : 'hour'}
