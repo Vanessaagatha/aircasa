@@ -5,7 +5,27 @@
  * These are DATASET statistics, not model results. Correlations describe linear association
  * with T2(t+60); they are not feature importance and do not imply causation.
  */
-export const EDA_SUMMARY = {
+export interface EdaSummary {
+  source: string
+  rows: number
+  columns: number
+  start: string
+  end: string
+  intervalMinutes: number
+  missingValues: number
+  duplicateRows: number
+  pairsAfterShift: number
+  t2: { mean: number; sd: number; min: number; q1: number; median: number; q3: number; max: number; skew: number; upperFence: number; outliersUpper: number; outliersLower: number }
+  meanAbsChange60: number
+  histogram: { from: number; to: number; count: number }[]
+  daily: { date: string; T2: number; T_out: number; RH_2: number; RH_out: number }[]
+  monthly: { month: string; T2: number; T_out: number }[]
+  hourly: { hour: number; T2: number; T_out: number }[]
+  correlationWithTarget: { feature: string; r: number }[]
+  matrix: { labels: string[]; values: number[][] }
+}
+
+export const EDA_SUMMARY: EdaSummary = {
  "source": "UCI Appliances Energy Prediction \u2014 energydata_complete.csv",
  "rows": 19735,
  "columns": 29,
@@ -1434,6 +1454,4 @@ export const EDA_SUMMARY = {
    ]
   ]
  }
-} as const
-
-export type EdaSummary = typeof EDA_SUMMARY
+}

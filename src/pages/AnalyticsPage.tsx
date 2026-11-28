@@ -247,7 +247,7 @@ function EdaSection() {
           />
           <div className="h-[260px] p-5 pt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trend === 'daily' ? [...EDA.daily] : [...EDA.hourly]} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
+              <LineChart data={trend === 'daily' ? EDA.daily : EDA.hourly} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis
                   dataKey={trend === 'daily' ? 'date' : 'hour'}
