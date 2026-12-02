@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Cpu, FlaskConical, Minus, RotateCcw, Send, TriangleAlert } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Cpu, FlaskConical, Minus, RotateCcw, Send, Sparkles, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Card, CardHeader, ErrorState, Segmented, Select, Skeleton, inputClass } from '@/components/ui'
 import { useSettings } from '@/context/SettingsContext'
 import { useCurrentWeather, useHistory, useLatestReading } from '@/features/environment/useEnvironment'
 import { fmtDelta, fmtTemp, fmtTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { runForecast, type ForecastResult } from '@/services/mlService'
+import { recentChangeFromHistory, runForecast, usesMlBackend, type ForecastResult } from '@/services/mlService'
 import type { Room } from '@/types'
 import {
+  CONFIG_IDS,
+  CONFIG_LETTER,
   DEMO_FORMULA,
   FEATURE_CONFIGS,
   FEATURES,
   MODELS,
+  MODEL_BY_ID,
+  hourOf,
   requiredInputs,
   validateInputs,
   type FeatureConfigId,
@@ -23,9 +27,11 @@ import { HorizonChart } from './HorizonChart'
 import { WhyThisPrediction } from './WhyThisPrediction'
 import { useModelResults } from './useModelResults'
 import { ExperimentPlaceholder, ResultBadge } from './Placeholder'
+import { MethodComparison } from './MethodComparison'
 
-const EMPTY: ForecastInputs = { indoorTempC: null, indoorHumidityPct: null, outdoorTempC: null, outdoorHumidityPct: null, windSpeedMs: null, recentChangeC: 0 }
-const INPUT_ORDER: InputKey[] = ['indoorTempC', 'indoorHumidityPct', 'outdoorTempC', 'outdoorHumidityPct', 'windSpeedMs']
+const EMPTY: ForecastInputs = { indoorTempC: null, indoorHumidityPct: null, outdoorTempC: null, outdoorHumidityPct: null, windSpeedMs: null, recentChangeC: null, hourOfDay: null }
+const INPUT_ORDER: InputKey[] = ['indoorTempC', 'indoorHumidityPct', 'outdoorTempC', 'outdoorHumidityPct', 'windSpeedMs', 'recentChangeC', 'hourOfDay']
+const CONFIG_SHORT: Record<FeatureConfigId, string> = { indoor: 'A · Indoor', 'indoor-outdoor': 'B · +Weather', 'indoor-trend': 'C · +Trend', full: 'D · All' }
 
 export function sourceLabel(r: ForecastResult): string {
   if (r.source === 'browser-baseline') return 'Computed in the browser (baseline, no training needed)'
@@ -46,7 +52,7 @@ export function ForecastWorkbench({ room }: { room: Room }) {
   const results = useModelResults()
 
   const [method, setMethod] = useState<ForecastMethod>('persistence')
-  const [config, setConfig] = useState<FeatureConfigId>('indoor-outdoor')
+  const [config, setConfig] = useState<FeatureConfigId>('full')
   const [inputs, setInputs] = useState<ForecastInputs>(EMPTY)
   const [touched, setTouched] = useState(false)
   const [result, setResult] = useState<ForecastResult | null>(null)
@@ -54,18 +60,25 @@ export function ForecastWorkbench({ room }: { room: Room }) {
   const [error, setError] = useState<Error | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
-  const loadedInputs = useMemo<ForecastInputs>(
-    () => ({
-      indoorTempC: reading.data?.status === 'ok' ? reading.data.temperatureC : null,
+  const loadedInputs = useMemo<ForecastInputs>(() => {
+    const current = reading.data?.status === 'ok' ? reading.data.temperatureC : null
+    const readingTime = reading.data?.timestamp ? new Date(reading.data.timestamp).getTime() : Date.now()
+    // "Change over the last hour" from the room's own history (same definition as the training feature dT_1h).
+    const recentChangeC = recentChangeFromHistory(history.data, current, readingTime)
+    return {
+      indoorTempC: current,
       indoorHumidityPct: reading.data?.status === 'ok' ? reading.data.humidityPct : null,
       outdoorTempC: weather.data?.temperatureC ?? null,
       outdoorHumidityPct: weather.data?.humidityPct ?? null,
       windSpeedMs: weather.data?.windSpeedMs ?? null,
-      recentChangeC: 0,
-    }),
-    [reading.data, weather.data],
-  )
-  const sourcesReady = !reading.loading && !weather.loading
+      recentChangeC,
+      hourOfDay: hourOf(readingTime),
+    }
+  }, [reading.data, weather.data, history.data])
+  const sourcesReady = !reading.loading && !weather.loading && !history.loading
+  const ranges = results.data?.featureRanges
+  const selected = results.data?.selected ?? null
+  const backend = usesMlBackend(settings)
 
   // Prefill the form with the room's latest reading and weather until the user edits a value.
   useEffect(() => {
@@ -77,7 +90,7 @@ export function ForecastWorkbench({ room }: { room: Room }) {
     setError(null)
     try {
       setNow(Date.now())
-      setResult(await runForecast(settings, m, c, inp))
+      setResult(await runForecast(settings, m, c, inp, ranges))
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)))
       setResult(null)
@@ -92,7 +105,7 @@ export function ForecastWorkbench({ room }: { room: Room }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourcesReady])
 
-  const issues = validateInputs(inputs, method, config)
+  const issues = validateInputs(inputs, method, config, ranges)
   const needed = new Set(requiredInputs(method, config))
   const hasErrors = issues.some((i) => i.level === 'error')
 
@@ -153,13 +166,28 @@ export function ForecastWorkbench({ room }: { room: Room }) {
                   setConfig(c)
                   void generate(method, c, inputs)
                 }}
-                options={[
-                  { value: 'indoor', label: 'A · Indoor only' },
-                  { value: 'indoor-outdoor', label: 'B · Indoor + outdoor' },
-                ]}
+                options={CONFIG_IDS.map((c) => ({ value: c, label: CONFIG_SHORT[c] }))}
               />
               <p className="mt-1.5 text-xs text-ink-muted">{usesConfig ? FEATURE_CONFIGS[config].description : 'Only used by the three machine learning models.'}</p>
             </div>
+
+            {selected && (
+              <button
+                type="button"
+                className="flex w-full items-start gap-2 rounded-xl border border-breeze-200 bg-breeze-50 p-3 text-left text-xs leading-5 text-breeze-700 hover:border-breeze-300"
+                onClick={() => {
+                  setMethod(selected.model)
+                  setConfig(selected.config)
+                  void generate(selected.model, selected.config, inputs)
+                }}
+              >
+                <Sparkles className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  <span className="font-semibold">Use the selected model:</span> {MODEL_BY_ID[selected.model].name}, Config {CONFIG_LETTER[selected.config]} — chosen by the
+                  lowest validation error, before the test set was looked at.
+                </span>
+              </button>
+            )}
 
             <div className="space-y-3 border-t border-line pt-4">
               <div className="flex items-center justify-between">
@@ -212,25 +240,9 @@ export function ForecastWorkbench({ room }: { room: Room }) {
                   </label>
                 )
               })}
-              {method === 'demo-formula' && (
-                <label className="grid grid-cols-[1fr_118px] items-center gap-3">
-                  <span className="text-[13px] text-ink">Change over the last hour</span>
-                  <span className="relative">
-                    <input
-                      type="number"
-                      step={0.1}
-                      min={-5}
-                      max={5}
-                      value={inputs.recentChangeC ?? 0}
-                      onChange={(e) => setValue('recentChangeC', e.target.value)}
-                      className={cn(inputClass, 'tabular h-9 pr-11 text-right')}
-                    />
-                    <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-ink-muted">°C</span>
-                  </span>
-                </label>
-              )}
               <p className="text-[11px] leading-4 text-ink-muted">
-                {touched ? 'Values edited by you (manual input).' : demo ? 'Prefilled from synthetic demo readings, not measurements.' : 'Prefilled from the latest sensor reading and weather service.'}
+                {touched ? 'Values edited by you (manual input).' : demo ? 'Prefilled from synthetic demo readings, not measurements.' : 'Prefilled from the latest sensor reading and weather service.'}{' '}
+                The last-hour change is calculated from the room's history; time of day is the reading time.
               </p>
             </div>
 
@@ -244,6 +256,13 @@ export function ForecastWorkbench({ room }: { room: Room }) {
         <div className="space-y-4">
           {error && <ErrorState error={error} onRetry={() => void generate()} />}
           <ResultPanel result={result} running={running} />
+          {!backend && (
+            <p className="flex gap-2 rounded-xl border border-dashed border-line-strong bg-surface p-3 text-xs leading-5 text-ink-muted">
+              <Cpu className="mt-0.5 size-3.5 shrink-0" />
+              Trained models are off. Only the persistence baseline and the demo formula run in the browser. To use the trained models, start the backend and turn
+              on “Use trained models from the backend” in Settings → Data sources.
+            </p>
+          )}
           <Card>
             <CardHeader
               title="Observed history and 60-minute forecast"
@@ -265,6 +284,8 @@ export function ForecastWorkbench({ room }: { room: Room }) {
           </Card>
         </div>
       </div>
+
+      <MethodComparison config={config} inputs={inputs} disabled={hasErrors && issues.some((i) => i.level === 'error' && i.key === 'indoorTempC')} />
 
       <div className="grid gap-4 xl:grid-cols-[1fr_minmax(0,400px)]">
         <WhyThisPrediction result={result} results={results.data} />
@@ -368,6 +389,13 @@ function ResultPanel({ result, running }: { result: ForecastResult | null; runni
           <p className="mt-1.5 text-xs text-ink-muted">{d > 0.1 ? 'Expected to warm' : d < -0.1 ? 'Expected to cool' : 'Little change expected'}</p>
         </div>
       </div>
+      {result.warnings.length > 0 && (
+        <ul className="mt-3 space-y-1 rounded-xl bg-ochre-50 p-3 text-xs leading-5 text-ochre-700">
+          {result.warnings.map((w) => (
+            <li key={w}>Backend: {w}</li>
+          ))}
+        </ul>
+      )}
       {result.issues.some((i) => i.level === 'warning') && (
         <p className="mt-4 flex gap-2 rounded-xl bg-ochre-50 p-3 text-xs leading-5 text-ochre-700">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />

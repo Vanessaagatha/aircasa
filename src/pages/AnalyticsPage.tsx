@@ -16,7 +16,7 @@ import { Check, CircleDashed, Clock, Info, TriangleAlert } from 'lucide-react'
 import { Badge, Card, CardHeader, ErrorState, PageHeader, Segmented, Skeleton } from '@/components/ui'
 import { ChartTooltip, SeriesLegend, axisPropsFor, useChartTheme } from '@/components/charts/chartTheme'
 import { EDA_SUMMARY as EDA } from '@/data/edaSummary'
-import { FEATURE_CONFIGS, MODELS, MODEL_BY_ID, type FeatureConfigId, type ModelId } from '@/features/ml/models'
+import { COLUMN_LABEL, CONFIG_COLUMNS, CONFIG_IDS, CONFIG_LETTER, FEATURE_CONFIGS, MODELS, MODEL_BY_ID, type FeatureConfigId, type ModelId } from '@/features/ml/models'
 import { ExperimentPlaceholder, ResultBadge } from '@/features/ml/Placeholder'
 import { useModelResults } from '@/features/ml/useModelResults'
 import { useSettings } from '@/context/SettingsContext'
@@ -70,8 +70,10 @@ const NAV = [
 export default function AnalyticsPage() {
   const { settings } = useSettings()
   const results = useModelResults()
-  const [config, setConfig] = useState<FeatureConfigId>('indoor-outdoor')
+  const [chosen, setConfig] = useState<FeatureConfigId | null>(null)
   const r = results.data
+  // Default to the configuration of the model selected on validation data, once results are loaded.
+  const config: FeatureConfigId = chosen ?? r?.selected?.config ?? 'full'
   const genuine = !!r
 
   return (
@@ -85,10 +87,7 @@ export default function AnalyticsPage() {
             size="sm"
             value={config}
             onChange={setConfig}
-            options={[
-              { value: 'indoor', label: 'Config A' },
-              { value: 'indoor-outdoor', label: 'Config B' },
-            ]}
+            options={CONFIG_IDS.map((c) => ({ value: c, label: `Config ${CONFIG_LETTER[c]}` }))}
           />
         }
       />
@@ -108,7 +107,7 @@ export default function AnalyticsPage() {
           {genuine
             ? `Model metrics come from the backend results file generated ${new Date(r.generatedAt).toLocaleString('en-GB')}. Dataset statistics below are computed from the CSV.`
             : settings.dataMode === 'demo'
-              ? 'Dataset statistics and EDA below are genuine (computed from the CSV). Model metrics, predictions and importance appear only after you run backend/train_models.py and connect the app to the backend.'
+              ? 'Dataset statistics and EDA below are genuine (computed from the CSV). Model metrics, predictions and importance appear only after you run backend/train_models.py, start the backend and turn on “Use trained models from the backend” in Settings → Data sources.'
               : 'The backend is connected but has no results yet. Run backend/train_models.py, then reload this page.'}
         </span>
       </div>
@@ -121,6 +120,7 @@ export default function AnalyticsPage() {
         ))}
       </nav>
 
+      {r && <SummarySection results={r} />}
       <DatasetSection />
       <EdaSection />
       <FeatureSection config={config} />
@@ -140,10 +140,12 @@ export default function AnalyticsPage() {
         ) : (
           <ResultsSection results={r} config={config} />
         )}
+        {r && <AllConfigsCard results={r} config={config} onPick={setConfig} />}
+        {r?.ablation?.length ? <AblationCard results={r} /> : null}
       </Section>
 
       <Section id="errors" eyebrow="Error analysis" title="Actual vs predicted, and residuals" description="Test-set behaviour of each model for the selected configuration.">
-        {results.loading ? <Skeleton className="h-64 w-full" /> : <ErrorSection results={r} config={config} />}
+        {results.loading ? <Skeleton className="h-64 w-full" /> : <ErrorSection key={r?.selected?.model ?? 'none'} results={r} config={config} />}
       </Section>
 
       <StatusSection genuine={genuine} />
@@ -367,17 +369,22 @@ function FeatureSection({ config }: { config: FeatureConfigId }) {
       title="Turning a time series into a supervised problem"
       description="Each row at time t is paired with the living-room temperature six rows (60 minutes) later. Inputs are restricted to values AirCasa can obtain at time t from a room sensor and a weather service."
     >
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card className="p-5">
           <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
             <Clock className="size-4 text-breeze-600" /> Target construction
           </p>
-          <pre className="mt-3 overflow-x-auto rounded-xl bg-canvas p-3 font-mono text-[12px] leading-5 text-ink-soft">{`target = T2.shift(-6)   # t + 60 min
-pairs  = rows where target exists
-       = ${EDA.pairsAfterShift.toLocaleString()} of ${EDA.rows.toLocaleString()}`}</pre>
-          <p className="mt-3 text-xs leading-5 text-ink-muted">The last six rows have no future value and are dropped. Rows are never shuffled.</p>
+          <pre className="mt-3 overflow-x-auto rounded-xl bg-canvas p-3 font-mono text-[12px] leading-5 text-ink-soft">{`target = T2.shift(-6)        # t + 60 min
+dT_1h  = T2 - T2.shift(6)    # last hour
+learn  = target - T2         # the change
+pairs  = rows with both
+       = ${(EDA.pairsAfterShift - 6).toLocaleString()} of ${EDA.rows.toLocaleString()}`}</pre>
+          <p className="mt-3 text-xs leading-5 text-ink-muted">
+            The first and last six rows lack a past or future value and are dropped, so every configuration is scored on the same rows. Rows are never shuffled. The ML
+            models learn the 60-minute change and add it to the current temperature.
+          </p>
         </Card>
-        {(['indoor', 'indoor-outdoor'] as const).map((id) => {
+        {CONFIG_IDS.map((id) => {
           const c = FEATURE_CONFIGS[id]
           return (
             <Card key={id} className={cn('p-5 transition-shadow', id === config && 'ring-2 ring-breeze-400')}>
@@ -387,7 +394,7 @@ pairs  = rows where target exists
               </div>
               <p className="mt-1 text-xs leading-5 text-ink-muted">{c.description}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {(id === 'indoor' ? ['T2', 'RH_2'] : ['T2', 'RH_2', 'T_out', 'RH_out', 'Windspeed', 'Tdewpoint']).map((f) => (
+                {CONFIG_COLUMNS[id].map((f) => (
                   <span key={f} className="rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-[11px] text-ink-soft">
                     {f}
                   </span>
@@ -406,8 +413,8 @@ pairs  = rows where target exists
 function WorkflowSection({ results }: { results: ModelResults | null }) {
   const steps = [
     ['Load & sort', 'Read CSV, sort by timestamp, check 10-minute spacing'],
-    ['Target', 'T2 shifted by −6 rows (t + 60 min)'],
-    ['Features', 'Config A or B; dew point derived'],
+    ['Target', 'T2 shifted by −6 rows (t + 60 min); models learn the change'],
+    ['Features', 'Configs A–D; dew point, last-hour change and time of day derived'],
     ['Chronological split', results ? `${Math.round(results.split.train * 100)} / ${Math.round(results.split.validation * 100)} / ${Math.round(results.split.test * 100)} train/val/test` : 'Train → validation → test, no shuffling'],
     ['Train', 'Persistence, Linear, Random Forest, Gradient Boosting'],
     ['Select', 'Lowest validation MAE'],
@@ -514,8 +521,8 @@ function ResultsSection({ results, config }: { results: ModelResults | null; con
           </div>
         </Card>
         <ExperimentPlaceholder title="Comparison chart — experiment not run yet" height={260}>
-          Run <code className="font-mono">python backend/train_models.py</code>, start the backend and switch the data source to API in Settings. Genuine metrics then
-          replace this placeholder automatically.
+          Run <code className="font-mono">python backend/train_models.py</code>, start the backend and turn on “Use trained models from the backend” in Settings → Data
+          sources. Genuine metrics then replace this placeholder automatically.
         </ExperimentPlaceholder>
       </div>
     )
@@ -625,12 +632,14 @@ function ImportanceCard({ results, config }: { results: ModelResults; config: Fe
               </p>
               <ul className="space-y-1.5">
                 {rows.map((x) => (
-                  <li key={x.feature} className="grid grid-cols-[76px_1fr_56px] items-center gap-2 text-xs">
-                    <span className="truncate font-mono text-ink-soft">{x.feature}</span>
+                  <li key={x.feature} className="grid grid-cols-[150px_1fr_48px] items-center gap-2 text-xs">
+                    <span className="truncate text-ink-soft" title={x.feature}>
+                      {COLUMN_LABEL[x.feature] ?? x.feature}
+                    </span>
                     <span className="h-2.5 rounded-full bg-canvas">
                       <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (Math.max(0, x.importanceMean) / max) * 100)}%`, background: colors[m.id] }} />
                     </span>
-                    <span className="tabular text-right text-ink-soft">{x.importanceMean.toFixed(3)}</span>
+                    <span className="tabular text-right text-ink-soft">{Math.abs(x.importanceMean) < 0.0005 ? '0.000' : x.importanceMean.toFixed(3)}</span>
                   </li>
                 ))}
               </ul>
@@ -647,8 +656,9 @@ function ErrorSection({ results, config }: { results: ModelResults | null; confi
   const C = useChartTheme()
   const axis = axisPropsFor(C)
   const colors = useModelColors()
-  const [model, setModel] = useState<ModelId>('random-forest')
+  const [model, setModel] = useState<ModelId>(results?.selected?.model ?? 'random-forest')
   const series = results?.predictions.find((p) => p.model === model && p.config === config)
+  const m = results?.metrics.find((x) => x.model === model && x.config === config && x.split === 'test')
   const data = useMemo(() => series?.points.map((p) => ({ t: new Date(p.t).getTime(), actual: p.actual, predicted: p.predicted })) ?? [], [series])
   const bins = series?.residualBins.map((b) => ({ ...b, mid: (b.from + b.to) / 2 })) ?? []
 
@@ -714,6 +724,13 @@ function ErrorSection({ results, config }: { results: ModelResults | null; confi
         </Card>
         <Card>
           <CardHeader title="Residuals (predicted − actual)" description="Centred on 0 = unbiased. Wide tails = occasional large errors." />
+          {m && (
+            <div className="tabular grid grid-cols-3 gap-2 px-5 text-xs">
+              <span className="rounded-lg bg-canvas p-2">MAE {m.mae.toFixed(3)} °C</span>
+              <span className="rounded-lg bg-canvas p-2" title="Mean residual">Bias {m.bias != null ? `${m.bias >= 0 ? '+' : '−'}${Math.abs(m.bias).toFixed(3)} °C` : '—'}</span>
+              <span className="rounded-lg bg-canvas p-2" title="90 % of test forecasts were within this error">P90 |err| {m.p90AbsError != null ? `${m.p90AbsError.toFixed(2)} °C` : '—'}</span>
+            </div>
+          )}
           <div className="h-[280px] p-5 pt-2">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bins} margin={{ top: 8, right: 8, bottom: 0, left: -12 }} barCategoryGap={1}>
@@ -737,7 +754,8 @@ function StatusSection({ genuine }: { genuine: boolean }) {
   const items: [string, boolean, string][] = [
     ['Dataset audit (size, period, missing values, duplicates)', true, 'Computed from the CSV'],
     ['Exploratory analysis (distribution, trends, correlation)', true, 'Computed from the CSV'],
-    ['Target construction and feature configurations A/B', true, 'Defined in the pipeline'],
+    ['Target construction and feature configurations A–D', true, 'Defined in the pipeline'],
+    ['Change-target formulation and absolute-target ablation', genuine, genuine ? 'Results loaded from backend' : 'Pending'],
     ['Persistence baseline', true, 'Runs in the browser; evaluated by the training script'],
     ['Training Linear Regression, Random Forest, Gradient Boosting', genuine, genuine ? 'Results loaded from backend' : 'Run backend/train_models.py'],
     ['Validation / test metrics (MAE, RMSE)', genuine, genuine ? 'Results loaded from backend' : 'Pending'],
@@ -766,3 +784,149 @@ function StatusSection({ genuine }: { genuine: boolean }) {
   )
 }
 
+
+// ------------------------------------------------------------------ summary, all configs, ablation
+function SummarySection({ results }: { results: ModelResults }) {
+  const sel = results.selected
+  const test = (model: ModelId, config: FeatureConfigId) => results.metrics.find((x) => x.model === model && x.config === config && x.split === 'test')
+  const base = test('persistence', 'indoor')
+  const best = sel ? test(sel.model, sel.config) : undefined
+  if (!sel || !base || !best) return null
+  const gain = ((base.mae - best.mae) / base.mae) * 100
+  return (
+    <Card className="mb-6 border-breeze-200 p-5">
+      <p className="text-[11px] font-semibold tracking-[0.12em] text-breeze-600 uppercase">In plain words</p>
+      <p className="mt-2 max-w-4xl text-[15px] leading-7 text-ink">
+        On {best.n.toLocaleString()} held-out test forecasts, the selected model ({MODEL_BY_ID[sel.model].name}, Config {CONFIG_LETTER[sel.config]}) was off by{' '}
+        <span className="font-semibold">{best.mae.toFixed(2)} °C</span> on average, compared with{' '}
+        <span className="font-semibold">{base.mae.toFixed(2)} °C</span> for simply assuming “no change”.{' '}
+        {gain > 0 ? `That is ${gain.toFixed(0)} % less error than the baseline.` : `That is not better than the baseline.`}
+      </p>
+      <p className="mt-2 text-xs leading-5 text-ink-muted">
+        The model was chosen on validation data before the test set was used. Test data: {results.split.periods.test[0].slice(0, 10)} →{' '}
+        {results.split.periods.test[1].slice(0, 10)}, one house in Belgium. These numbers do not describe accuracy in Indonesian homes.
+      </p>
+    </Card>
+  )
+}
+
+function AllConfigsCard({ results, config, onPick }: { results: ModelResults; config: FeatureConfigId; onPick: (c: FeatureConfigId) => void }) {
+  const get = (model: ModelId, c: FeatureConfigId) => results.metrics.find((x) => x.model === model && x.config === c && x.split === 'test')
+  const base = get('persistence', 'indoor')?.mae
+  const sel = results.selected
+  return (
+    <Card className="mt-4">
+      <CardHeader
+        title="Test MAE for every model and configuration (°C)"
+        description="All 12 trained models next to the baseline. Green = lower error than persistence; red = higher. Click a column to show that configuration above."
+        action={<ResultBadge genuine />}
+      />
+      <div className="scrollbar-thin overflow-x-auto p-5 pt-2">
+        <table className="tabular w-full min-w-[620px] text-[13px]">
+          <thead>
+            <tr className="border-b border-line text-xs text-ink-muted">
+              <th className="py-2 text-left font-medium">Model</th>
+              {CONFIG_IDS.map((c) => (
+                <th key={c} className="py-2 text-right font-medium">
+                  <button className={cn('hover:text-ink hover:underline', c === config && 'font-semibold text-ink')} onClick={() => onPick(c)}>
+                    {CONFIG_LETTER[c]} · {FEATURE_CONFIGS[c].short}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-b border-line/70">
+              <td className="py-2.5 text-ink">Persistence baseline</td>
+              <td colSpan={4} className="py-2.5 text-right text-ink-soft">
+                {base != null ? `${base.toFixed(3)} (same for every configuration)` : '—'}
+              </td>
+            </tr>
+            {MODELS.filter((m) => m.kind === 'machine-learning').map((m) => (
+              <tr key={m.id} className="border-b border-line/70 last:border-0">
+                <td className="py-2.5 text-ink">{m.name}</td>
+                {CONFIG_IDS.map((c) => {
+                  const v = get(m.id, c)?.mae
+                  const isSel = sel?.model === m.id && sel?.config === c
+                  return (
+                    <td
+                      key={c}
+                      className={cn(
+                        'py-2.5 text-right',
+                        v == null || base == null ? 'text-ink-muted' : v < base ? 'text-breeze-700' : 'text-clay-700',
+                        isSel && 'font-semibold',
+                        c === config && 'bg-canvas/70',
+                      )}
+                    >
+                      {v != null ? v.toFixed(3) : '—'}
+                      {isSel && <span className="ml-1 text-[10px] font-normal text-breeze-700">selected</span>}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-xs leading-5 text-ink-muted">
+          Adding the room&apos;s own last-hour change and the time of day (C, D) helps much more than adding outdoor weather (B). Selection used validation MAE only, so the
+          selected model is not necessarily the one with the lowest test error.
+        </p>
+      </div>
+    </Card>
+  )
+}
+
+function AblationCard({ results }: { results: ModelResults }) {
+  const ab = results.ablation ?? []
+  const ex = results.extrapolation
+  const pairs = ab
+    .filter((a) => a.split === 'test')
+    .map((a) => ({ a, d: results.metrics.find((m) => m.model === a.model && m.config === a.config && m.split === 'test') }))
+  return (
+    <Card className="mt-4">
+      <CardHeader
+        title="Why the models predict the change, not the temperature"
+        description="Tree models cannot output values they never saw in training. The test period (May) is warmer than anything in the training period (January–April)."
+        action={<ResultBadge genuine />}
+      />
+      <div className="grid gap-4 p-5 pt-2 lg:grid-cols-[1fr_1fr]">
+        <div className="scrollbar-thin overflow-x-auto">
+          <table className="tabular w-full min-w-[380px] text-[13px]">
+            <thead>
+              <tr className="border-b border-line text-xs text-ink-muted">
+                <th className="py-2 text-left font-medium">Model (config)</th>
+                <th className="py-2 text-right font-medium">Test MAE, absolute target</th>
+                <th className="py-2 text-right font-medium">Test MAE, change target (used)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pairs.map(({ a, d }) => (
+                <tr key={a.model + a.config} className="border-b border-line/70 last:border-0">
+                  <td className="py-2 text-ink">
+                    {MODEL_BY_ID[a.model].short} ({CONFIG_LETTER[a.config]})
+                  </td>
+                  <td className="py-2 text-right text-clay-700">{a.mae.toFixed(3)}</td>
+                  <td className="py-2 text-right text-breeze-700">{d ? d.mae.toFixed(3) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="space-y-2 text-[13px] leading-6 text-ink-soft">
+          {ex && (
+            <p>
+              <span className="font-semibold text-ink">{ex.testRowsAboveTrainMax.toLocaleString()}</span> of {results.split.rows.test.toLocaleString()} test rows have a
+              living-room temperature above the warmest training value ({ex.trainMaxT2.toFixed(1)} °C). A forest trained on absolute temperatures can never forecast above
+              that value.
+            </p>
+          )}
+          <p>
+            Learning the 60-minute change instead, then adding it to the current temperature, lets every model follow a warmer room. For linear regression the two
+            formulations are mathematically identical, so it is not listed.
+          </p>
+          <p className="text-xs text-ink-muted">This also matters in Jakarta, where indoor temperatures of 28–32 °C are far above the Belgian training data.</p>
+        </div>
+      </div>
+    </Card>
+  )
+}

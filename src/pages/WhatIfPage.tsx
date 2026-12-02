@@ -7,7 +7,8 @@ import { useSettings } from '@/context/SettingsContext'
 import { useCurrentWeather, useLatestReading } from '@/features/environment/useEnvironment'
 import { GuidanceCard, priorityLabel } from '@/features/guidance/GuidanceCard'
 import { evaluateGuidance } from '@/features/guidance/guidanceRules'
-import { DEMO_FORMULA, FEATURE_CONFIGS, MODELS, type FeatureConfigId, type ForecastInputs, type ForecastMethod } from '@/features/ml/models'
+import { CONFIG_IDS, DEMO_FORMULA, FEATURE_CONFIGS, MODELS, hourOf, type FeatureConfigId, type ForecastInputs, type ForecastMethod } from '@/features/ml/models'
+import { useModelResults } from '@/features/ml/useModelResults'
 import { fmtDelta, fmtTemp } from '@/lib/format'
 import { clamp, cn } from '@/lib/utils'
 import { runForecast, type ForecastResult } from '@/services/mlService'
@@ -23,6 +24,7 @@ interface Scenario {
   pm25: number
   rainProbabilityPct: number
   recentChangeC: number
+  hourOfDay: number
 }
 
 interface SliderDef {
@@ -38,16 +40,17 @@ interface SliderDef {
 
 const SLIDERS: SliderDef[] = [
   { key: 'indoorTempC', label: 'Indoor temperature', unit: '°C', min: 16, max: 40, step: 0.1, usedBy: 'All forecast methods · recommendations' },
-  { key: 'indoorHumidityPct', label: 'Indoor humidity', unit: '%', min: 20, max: 100, step: 1, usedBy: 'ML models (Config A & B) · recommendations' },
-  { key: 'outdoorTempC', label: 'Outdoor temperature', unit: '°C', min: 0, max: 45, step: 0.1, usedBy: 'ML models (Config B) · demo formula · recommendations' },
-  { key: 'outdoorHumidityPct', label: 'Outdoor humidity', unit: '%', min: 10, max: 100, step: 1, usedBy: 'ML models (Config B)' },
-  { key: 'windSpeedMs', label: 'Wind speed', unit: 'm/s', min: 0, max: 14, step: 0.1, usedBy: 'ML models (Config B)' },
+  { key: 'indoorHumidityPct', label: 'Indoor humidity', unit: '%', min: 20, max: 100, step: 1, usedBy: 'ML models (all configs) · recommendations' },
+  { key: 'outdoorTempC', label: 'Outdoor temperature', unit: '°C', min: 0, max: 45, step: 0.1, usedBy: 'ML models (Config B & D) · demo formula · recommendations' },
+  { key: 'outdoorHumidityPct', label: 'Outdoor humidity', unit: '%', min: 10, max: 100, step: 1, usedBy: 'ML models (Config B & D)' },
+  { key: 'windSpeedMs', label: 'Wind speed', unit: 'm/s', min: 0, max: 14, step: 0.1, usedBy: 'ML models (Config B & D)' },
   { key: 'pm25', label: 'Outdoor PM2.5', unit: 'µg/m³', min: 0, max: 250, step: 1, usedBy: 'Recommendations only (not a model input)' },
   { key: 'rainProbabilityPct', label: 'Rain probability', unit: '%', min: 0, max: 100, step: 5, usedBy: 'Recommendations only (not a model input)' },
-  { key: 'recentChangeC', label: 'Change over the last hour', unit: '°C', min: -3, max: 3, step: 0.1, usedBy: 'Demo formula only' },
+  { key: 'recentChangeC', label: 'Indoor change over the last hour', unit: '°C', min: -3, max: 3, step: 0.1, usedBy: 'ML models (Config C & D) · demo formula' },
+  { key: 'hourOfDay', label: 'Time of day', unit: 'h', min: 0, max: 23.5, step: 0.5, usedBy: 'ML models (Config C & D) · recommendations (sun-facing windows)' },
 ]
 
-const FALLBACK: Scenario = { indoorTempC: 29, indoorHumidityPct: 70, outdoorTempC: 31, outdoorHumidityPct: 70, windSpeedMs: 2, pm25: 30, rainProbabilityPct: 20, recentChangeC: 0.3 }
+const FALLBACK: Scenario = { indoorTempC: 29, indoorHumidityPct: 70, outdoorTempC: 31, outdoorHumidityPct: 70, windSpeedMs: 2, pm25: 30, rainProbabilityPct: 20, recentChangeC: 0.3, hourOfDay: 14 }
 
 function toInputs(s: Scenario): ForecastInputs {
   return {
@@ -57,6 +60,7 @@ function toInputs(s: Scenario): ForecastInputs {
     outdoorHumidityPct: s.outdoorHumidityPct,
     windSpeedMs: s.windSpeedMs,
     recentChangeC: s.recentChangeC,
+    hourOfDay: s.hourOfDay,
   }
 }
 
@@ -97,7 +101,7 @@ function scenarioGuidance(room: Room, s: Scenario, f: ForecastResult | null, thr
             outdoorTempC: s.outdoorTempC,
             outdoorHumidityPct: s.outdoorHumidityPct,
             pm25: s.pm25,
-            hourOfDay: new Date().getHours(),
+            hourOfDay: Math.floor(s.hourOfDay),
             windowAreaM2: 0,
             orientation: room.orientation,
           },
@@ -106,7 +110,7 @@ function scenarioGuidance(room: Room, s: Scenario, f: ForecastResult | null, thr
           isDemo: f.source === 'demo-formula',
         }
       : null
-  return evaluateGuidance({ room, reading, weather, prediction, outlook: null, hour: new Date().getHours(), thresholds })
+  return evaluateGuidance({ room, reading, weather, prediction, outlook: null, hour: Math.floor(s.hourOfDay), thresholds })
 }
 
 export default function WhatIfPage() {
@@ -137,9 +141,15 @@ function WhatIf({ room }: { room: Room }) {
   const { settings } = useSettings()
   const reading = useLatestReading(room)
   const weather = useCurrentWeather()
-  const [method, setMethod] = useState<ForecastMethod>('persistence')
-  const [config, setConfig] = useState<FeatureConfigId>('indoor-outdoor')
+  const results = useModelResults()
+  // Until the user picks, use the model selected on validation data (if trained results are loaded), else the baseline.
+  const [pickedMethod, setMethod] = useState<ForecastMethod | null>(null)
+  const [pickedConfig, setConfig] = useState<FeatureConfigId | null>(null)
+  const method: ForecastMethod = pickedMethod ?? results.data?.selected?.model ?? 'persistence'
+  const config: FeatureConfigId = pickedConfig ?? results.data?.selected?.config ?? 'full'
+  const ranges = results.data?.featureRanges
   const ready = !reading.loading && !weather.loading
+  const [openedAt] = useState(() => Date.now())
 
   const original = useMemo<Scenario>(() => {
     const r = reading.data?.status === 'ok' ? reading.data : null
@@ -154,8 +164,9 @@ function WhatIf({ room }: { room: Room }) {
       pm25: pick(w?.pm25, 'pm25'),
       rainProbabilityPct: pick(w?.rainProbabilityPct, 'rainProbabilityPct'),
       recentChangeC: FALLBACK.recentChangeC,
+      hourOfDay: Math.round(hourOf(reading.data?.timestamp ? new Date(reading.data.timestamp).getTime() : openedAt) * 2) / 2,
     }
-  }, [reading.data, weather.data])
+  }, [reading.data, weather.data, openedAt])
   const usedFallback = ready && (reading.data?.status !== 'ok' || weather.data?.temperatureC == null)
 
   const [modified, setModified] = useState<Scenario | null>(null)
@@ -171,7 +182,7 @@ function WhatIf({ room }: { room: Room }) {
     let alive = true
     const id = setTimeout(async () => {
       try {
-        const [a, b] = await Promise.all([runForecast(settings, method, config, toInputs(original)), runForecast(settings, method, config, toInputs(mod))])
+        const [a, b] = await Promise.all([runForecast(settings, method, config, toInputs(original), ranges), runForecast(settings, method, config, toInputs(mod), ranges)])
         if (alive) {
           setFOrig(a)
           setFMod(b)
@@ -187,7 +198,7 @@ function WhatIf({ room }: { room: Room }) {
       alive = false
       clearTimeout(id)
     }
-  }, [ready, settings, method, config, original, mod])
+  }, [ready, settings, method, config, original, mod, ranges])
 
   const gOrig = useMemo(() => scenarioGuidance(room, original, fOrig, settings.thresholds), [room, original, fOrig, settings.thresholds])
   const gMod = useMemo(() => scenarioGuidance(room, mod, fMod, settings.thresholds), [room, mod, fMod, settings.thresholds])
@@ -240,8 +251,11 @@ function WhatIf({ room }: { room: Room }) {
               <label className={cn('block', !usesConfig && 'opacity-50')}>
                 <span className="mb-1.5 block text-[13px] font-medium text-ink-soft">Feature configuration</span>
                 <Select value={config} disabled={!usesConfig} onChange={(e) => setConfig(e.target.value as FeatureConfigId)}>
-                  <option value="indoor">{FEATURE_CONFIGS.indoor.label}</option>
-                  <option value="indoor-outdoor">{FEATURE_CONFIGS['indoor-outdoor'].label}</option>
+                  {CONFIG_IDS.map((c) => (
+                    <option key={c} value={c}>
+                      {FEATURE_CONFIGS[c].label}
+                    </option>
+                  ))}
                 </Select>
               </label>
             </div>
@@ -266,7 +280,8 @@ function WhatIf({ room }: { room: Room }) {
               </p>
             )}
             <p className="text-[11px] leading-4 text-ink-muted">
-              Starting values: {settings.dataMode === 'demo' ? 'synthetic demo readings' : 'latest sensor reading and weather service'}.
+              Starting values: {settings.dataMode === 'demo' ? 'synthetic demo readings' : 'latest sensor reading and weather service'}. “Change over the last hour” starts at an
+              example value of {FALLBACK.recentChangeC} °C.
             </p>
           </div>
         </Card>

@@ -8,6 +8,18 @@ Every card shows: (1) detected condition, (2) suggested consideration, (3) why i
 (4) supporting data with sources, (5) uncertainty and limitations, plus the rule trigger.
 Rules that lack inputs are skipped and reported as skipped, never guessed.
 
+**Rules vs machine learning.** The rules are fixed, hand-written logic; they are not machine learning and do not generate text. One of their
+inputs is the room's 60-minute forecast: the trained model selected on validation data when *Use trained models from the backend* is on,
+otherwise the labelled demo formula. The Recommendations page shows that forecast in its own panel, and each card lists it under *Data used*
+with its source.
+
+- `overheating`: the forecast can **trigger** the rule (forecast ≥ the warm-room threshold).
+- `ventilation`: the forecast is **context only**. It is added to *Data used* and, when the room is forecast to warm by ≥ 0.3 °C, mentioned in
+  the detected condition. It never changes whether the rule fires or its priority.
+- When the forecast comes from a trained model, the card's limitations say so, and add an extrapolation caveat if the model reported inputs
+  outside its training range.
+- When no forecast is available (backend down, model missing, sensor offline), `data-validity` fires, and rules use current readings only.
+
 | Rule id | Fires when | Severity |
 |---|---|---|
 | `data-validity` | Indoor reading, outdoor weather or forecast is missing/invalid | caution if no indoor data, else info |

@@ -79,5 +79,27 @@ header = """/**
  * with T2(t+60); they are not feature importance and do not imply causation.
  */
 """
-args.out.write_text(header + "export const EDA_SUMMARY = " + json.dumps(summary, indent=1) + " as const\n\nexport type EdaSummary = typeof EDA_SUMMARY\n")
+# Keep the explicit interface so the generated file type-checks exactly like the committed one.
+interface = """export interface EdaSummary {
+  source: string
+  rows: number
+  columns: number
+  start: string
+  end: string
+  intervalMinutes: number
+  missingValues: number
+  duplicateRows: number
+  pairsAfterShift: number
+  t2: { mean: number; sd: number; min: number; q1: number; median: number; q3: number; max: number; skew: number; upperFence: number; outliersUpper: number; outliersLower: number }
+  meanAbsChange60: number
+  histogram: { from: number; to: number; count: number }[]
+  daily: { date: string; T2: number; T_out: number; RH_2: number; RH_out: number }[]
+  monthly: { month: string; T2: number; T_out: number }[]
+  hourly: { hour: number; T2: number; T_out: number }[]
+  correlationWithTarget: { feature: string; r: number }[]
+  matrix: { labels: string[]; values: number[][] }
+}
+
+"""
+args.out.write_text(header + interface + "export const EDA_SUMMARY: EdaSummary = " + json.dumps(summary, indent=1) + "\n")
 print("wrote", args.out, f"{args.out.stat().st_size/1024:.0f} KB")
