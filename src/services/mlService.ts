@@ -13,6 +13,7 @@ import { round, sleep } from '@/lib/utils'
 import { API_PATHS, ApiError, apiRequest } from './apiClient'
 import type { DataContext } from './environmentService'
 import {
+  CONFIG_LETTER,
   DEMO_FORMULA,
   FEATURE_CONFIGS,
   FEATURES,
@@ -21,6 +22,7 @@ import {
   requiredInputs,
   validateInputs,
   type FeatureConfigId,
+  type FeatureRanges,
   type ForecastInputs,
   type ForecastMethod,
   type InputIssue,
@@ -48,7 +50,14 @@ export interface ForecastResult {
   modelVersion: string | null
   featuresUsed: FeatureUsed[]
   issues: InputIssue[]
+  /** extrapolation warnings returned by the backend */
+  warnings: string[]
   message?: string
+}
+
+/** Trained models come from the backend in API mode, or in demo mode when "Use trained models" is switched on. */
+export function usesMlBackend(ctx: DataContext): boolean {
+  return ctx.dataMode === 'api' || ctx.mlBackend === true
 }
 
 function featuresUsed(method: ForecastMethod, config: FeatureConfigId, inputs: ForecastInputs): FeatureUsed[] {
@@ -57,11 +66,8 @@ function featuresUsed(method: ForecastMethod, config: FeatureConfigId, inputs: F
     column: FEATURES[k].datasetColumn,
     value: inputs[k] == null ? '—' : `${inputs[k]} ${FEATURES[k].unit}`,
   }))
-  if (method !== 'persistence' && method !== 'demo-formula' && config === 'indoor-outdoor' && inputs.outdoorTempC != null && inputs.outdoorHumidityPct != null) {
+  if (method !== 'persistence' && method !== 'demo-formula' && (config === 'indoor-outdoor' || config === 'full') && inputs.outdoorTempC != null && inputs.outdoorHumidityPct != null) {
     list.push({ label: 'Outdoor dew point (derived)', column: 'Tdewpoint', value: `${round(dewPointC(inputs.outdoorTempC, inputs.outdoorHumidityPct))} °C` })
-  }
-  if (method === 'demo-formula') {
-    list.push({ label: 'Change over the last hour', column: '—', value: `${inputs.recentChangeC ?? 0} °C` })
   }
   return list
 }
@@ -76,8 +82,9 @@ export async function runForecast(
   method: ForecastMethod,
   config: FeatureConfigId,
   inputs: ForecastInputs,
+  ranges?: FeatureRanges | null,
 ): Promise<ForecastResult> {
-  const issues = validateInputs(inputs, method, config)
+  const issues = validateInputs(inputs, method, config, ranges)
   const base = {
     method,
     config,
@@ -87,6 +94,7 @@ export async function runForecast(
     generatedAt: new Date().toISOString(),
     featuresUsed: featuresUsed(method, config, inputs),
     issues,
+    warnings: [] as string[],
   }
   if (issues.some((i) => i.level === 'error')) {
     return { ...base, status: 'invalid', source: method === 'persistence' ? 'browser-baseline' : method === 'demo-formula' ? 'demo-formula' : 'backend-model', predictedTempC: null, deltaC: null, modelVersion: null, message: 'Fix the highlighted inputs to generate a forecast.' }
@@ -104,7 +112,7 @@ export async function runForecast(
   }
 
   // Trained ML models live on the backend.
-  if (ctx.dataMode === 'demo') {
+  if (!usesMlBackend(ctx)) {
     await sleep(150)
     return {
       ...base,
@@ -114,11 +122,11 @@ export async function runForecast(
       deltaC: null,
       modelVersion: null,
       message:
-        'Trained models are served by the AirCasa backend. Run backend/train_models.py, start the FastAPI server and switch the data source to API in Settings.',
+        'Trained models are served by the AirCasa backend. Run backend/train_models.py, start the FastAPI server, then turn on “Use trained models from the backend” in Settings → Data sources.',
     }
   }
   try {
-    const raw = await apiRequest<{ predicted_temp_c: number; model_version?: string }>(ctx.apiBaseUrl, API_PATHS.mlPredict, {
+    const raw = await apiRequest<{ predicted_temp_c: number; model_version?: string; warnings?: string[] }>(ctx.apiBaseUrl, API_PATHS.mlPredict, {
       method: 'POST',
       body: JSON.stringify({
         model: method,
@@ -129,13 +137,23 @@ export async function runForecast(
           outdoor_temp_c: inputs.outdoorTempC,
           outdoor_humidity_pct: inputs.outdoorHumidityPct,
           wind_speed_ms: inputs.windSpeedMs,
+          recent_change_c: inputs.recentChangeC,
+          hour_of_day: inputs.hourOfDay,
         },
       }),
       timeoutMs: 15000,
     })
     const pred = Number(raw.predicted_temp_c)
     if (!Number.isFinite(pred)) throw new ApiError('The backend returned an invalid prediction.', 'parse')
-    return { ...base, status: 'ok', source: 'backend-model', predictedTempC: round(pred, 2), deltaC: round(pred - cur, 2), modelVersion: raw.model_version ?? null }
+    return {
+      ...base,
+      status: 'ok',
+      source: 'backend-model',
+      predictedTempC: round(pred, 2),
+      deltaC: round(pred - cur, 2),
+      modelVersion: raw.model_version ?? null,
+      warnings: Array.isArray(raw.warnings) ? raw.warnings : [],
+    }
   } catch (e) {
     if (e instanceof ApiError && (e.status === 503 || e.status === 404)) {
       return {
@@ -145,7 +163,7 @@ export async function runForecast(
         predictedTempC: null,
         deltaC: null,
         modelVersion: null,
-        message: `${methodName(method)} (${FEATURE_CONFIGS[config].short}) has not been trained yet. Run backend/train_models.py and restart the server.`,
+        message: `${methodName(method)} (Config ${CONFIG_LETTER[config]}, ${FEATURE_CONFIGS[config].short}) is not available on the backend: ${e.message}. Run backend/train_models.py.`,
       }
     }
     throw e
@@ -160,6 +178,10 @@ export interface MetricRow {
   split: 'validation' | 'test'
   mae: number
   rmse: number
+  /** mean residual, predicted − actual (°C); pipeline v2+ */
+  bias?: number
+  /** 90th percentile of the absolute error (°C); pipeline v2+ */
+  p90AbsError?: number
   n: number
 }
 
@@ -181,7 +203,21 @@ export interface PredictionSeries {
 }
 
 export interface ModelResults {
+  pipelineVersion?: number
   generatedAt: string
+  targetTransform?: string
+  randomState?: number
+  environment?: Record<string, string>
+  dataQuality?: { rows: number; columns: number; missingValues: number; duplicateRows: number; duplicateTimestamps: number; irregularSteps: number; pairs: number }
+  featureRanges?: FeatureRanges
+  hyperparameters?: Partial<Record<ModelId, string>>
+  /** same estimators trained on the absolute target (pipeline v1 formulation), for comparison only */
+  ablation?: (MetricRow & { target: 'absolute' })[]
+  extrapolation?: {
+    trainMaxT2: number
+    testRowsAboveTrainMax: number
+    byModel: { model: ModelId; config: FeatureConfigId | '—'; maeInRange: number; maeAboveRange: number | null }[]
+  }
   dataset: string
   target: string
   horizonMinutes: number
@@ -192,7 +228,7 @@ export interface ModelResults {
     rows: { train: number; validation: number; test: number }
     periods: { train: [string, string]; validation: [string, string]; test: [string, string] }
   }
-  features: Record<FeatureConfigId, string[]>
+  features: Partial<Record<FeatureConfigId, string[]>>
   metrics: MetricRow[]
   importance: ImportanceRow[]
   predictions: PredictionSeries[]
@@ -201,7 +237,7 @@ export interface ModelResults {
 
 /** Returns null in demo mode or when the backend has no results yet (the UI then shows placeholders). */
 export async function getModelResults(ctx: DataContext): Promise<ModelResults | null> {
-  if (ctx.dataMode === 'demo') {
+  if (!usesMlBackend(ctx)) {
     await sleep(120)
     return null
   }
@@ -211,4 +247,36 @@ export async function getModelResults(ctx: DataContext): Promise<ModelResults | 
     if (e instanceof ApiError && (e.status === 404 || e.status === 503)) return null
     throw e
   }
+}
+
+// ---------------------------------------------------------------- side-by-side comparison
+
+export interface ComparisonRow {
+  method: ModelId
+  result: ForecastResult | null
+  error: string | null
+  validation: MetricRow | null
+  test: MetricRow | null
+}
+
+/** Runs every method on the same inputs and pairs each forecast with its held-out accuracy. */
+export async function compareMethods(
+  ctx: DataContext,
+  config: FeatureConfigId,
+  inputs: ForecastInputs,
+  results: ModelResults | null,
+): Promise<ComparisonRow[]> {
+  const methods: ModelId[] = ['persistence', 'linear-regression', 'random-forest', 'gradient-boosting']
+  const metric = (m: ModelId, split: 'validation' | 'test') =>
+    results?.metrics.find((r) => r.model === m && r.split === split && (m === 'persistence' || r.config === config)) ?? null
+  return Promise.all(
+    methods.map(async (method) => {
+      try {
+        const result = await runForecast(ctx, method, config, inputs, results?.featureRanges)
+        return { method, result, error: null, validation: metric(method, 'validation'), test: metric(method, 'test') }
+      } catch (e) {
+        return { method, result: null, error: e instanceof Error ? e.message : String(e), validation: metric(method, 'validation'), test: metric(method, 'test') }
+      }
+    }),
+  )
 }

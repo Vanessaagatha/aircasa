@@ -64,6 +64,7 @@ function DataModeCard() {
         {demo ? 'Demo mode' : 'API mode'}
       </span>
       <span className="mt-0.5 block opacity-90">{demo ? `Synthetic data, scenario: ${scenarioLabel[settings.scenario].toLowerCase()}.` : settings.apiBaseUrl}</span>
+      {demo && settings.mlBackend && <span className="mt-1 block font-medium">Trained models: {settings.apiBaseUrl}</span>}
     </Link>
   )
 }

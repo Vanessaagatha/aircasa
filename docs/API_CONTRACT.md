@@ -142,42 +142,78 @@ These are served by `backend/main.py` from the files written by `backend/train_m
 
 ### `POST /api/v1/ml/predict`
 
-Request (snake_case). Inputs are validated on the server: indoor temperature 5–45 °C, humidity 5–100 %, outdoor temperature −20–50 °C, wind 0–40 m/s.
+Request (snake_case). Inputs are validated on the server: indoor temperature 5–45 °C, humidity 5–100 %, outdoor temperature −20–50 °C,
+wind 0–40 m/s, `recent_change_c` −10–10 °C, `hour_of_day` 0 to <24.
 
 ```json
 {
-  "model": "random-forest",
-  "feature_config": "indoor-outdoor",
+  "model": "gradient-boosting",
+  "feature_config": "full",
   "inputs": {
-    "indoor_temp_c": 28.4,
+    "indoor_temp_c": 29.5,
     "indoor_humidity_pct": 68,
-    "outdoor_temp_c": 30.1,
-    "outdoor_humidity_pct": 72,
-    "wind_speed_ms": 2.0
+    "outdoor_temp_c": 31,
+    "outdoor_humidity_pct": 70,
+    "wind_speed_ms": 2,
+    "recent_change_c": 0.4,
+    "hour_of_day": 14
   }
 }
 ```
 
-`model` ∈ `persistence | linear-regression | random-forest | gradient-boosting`; `feature_config` ∈ `indoor | indoor-outdoor`.
+`model` ∈ `persistence | linear-regression | random-forest | gradient-boosting`.
+`feature_config` ∈ `indoor` (A) `| indoor-outdoor` (B) `| indoor-trend` (C) `| full` (D); the default is `indoor-outdoor`.
+Only the inputs the chosen configuration needs are required: A needs indoor temperature + humidity, B adds outdoor temperature, humidity and
+wind, C adds `recent_change_c` (indoor temperature now minus one hour ago) and `hour_of_day` (local time), and D needs all of them.
 
-Response:
+Response (this example was produced by a real request to the trained model):
 
 ```json
-{ "predicted_temp_c": 28.61, "model_version": "random-forest__indoor-outdoor (trained 2026-12-01)", "horizon_minutes": 60 }
+{
+  "predicted_temp_c": 29.625,
+  "model_version": "gradient-boosting__full (trained 2026-12-02)",
+  "horizon_minutes": 60,
+  "features_used": { "T2": 29.5, "RH_2": 68.0, "T_out": 31.0, "RH_out": 70.0, "Windspeed": 2.0, "Tdewpoint": 24.8832, "dT_1h": 0.4, "hour_sin": -0.5, "hour_cos": -0.866 },
+  "warnings": ["T2 = 29.50 is outside the training range 16.10 to 24.60; the model is extrapolating.", "..."]
+}
 ```
 
-- **503** when the requested model has not been trained → the app shows "not trained yet".
-- **422** when an input needed by the configuration is missing or out of range.
+`warnings` lists every input outside the range seen in the **training split**. The app shows these warnings next to the forecast.
+
+| Status | When | App behaviour |
+|---|---|---|
+| 200 | Forecast produced | Shows the forecast |
+| 422 | Input missing for the configuration, out of range, wrong type, unknown model or config | Shows the message |
+| 503 | Model file missing, corrupt, or incompatible (e.g. different scikit-learn version) | "not available — run train_models.py" |
+| 500 | Model returned a non-numeric value | Error state |
 
 ### `GET /api/v1/ml/results`
 
-Returns `models/model_results.json` exactly as written by the training script (**camelCase**; matches `ModelResults` in
-`src/services/mlService.ts`): `generatedAt`, `dataset`, `target`, `horizonMinutes`, `split` (ratios, rows, periods), `features`,
-`metrics[]` (`model`, `config`, `split`, `mae`, `rmse`, `n`), `importance[]` (`model`, `config`, `feature`, `importanceMean`, `importanceStd`),
-`predictions[]` (`model`, `config`, `points[]` of `{t, actual, predicted}`, `residualBins[]`), `selected`.
+Returns `models/model_results.json` exactly as the training script wrote it (**camelCase**; matches `ModelResults` in
+`src/services/mlService.ts`):
 
-**404** when the training script has not been run → the app shows labelled placeholders.
+- `pipelineVersion`, `generatedAt`, `dataset`, `target`, `targetTransform`, `horizonMinutes`, `randomState`, `environment` (library versions)
+- `dataQuality` (`rows`, `columns`, `missingValues`, `duplicateRows`, `duplicateTimestamps`, `irregularSteps`, `pairs`)
+- `split` (ratios, `rows`, `periods`), `features` (columns per config), `featureRanges` (training-split min/max per column), `hyperparameters`
+- `metrics[]`: `model`, `config`, `split`, `mae`, `rmse`, `bias`, `p90AbsError`, `n`
+- `ablation[]`: the same fields, for the absolute-target formulation
+- `extrapolation`: `trainMaxT2`, `testRowsAboveTrainMax`, `byModel[]` (`maeInRange`, `maeAboveRange`)
+- `importance[]`: `model`, `config`, `feature`, `importanceMean`, `importanceStd`
+- `predictions[]`: `model`, `config`, `points[]` of `{t, actual, predicted}`, `residualBins[]`
+- `selected`: `{model, config, criterion: "lowest validation MAE"}`
+
+The new fields are optional in the frontend types, so a v1 results file still loads. **404** means the training script has not been run, and
+the app shows labelled placeholders.
 
 ### `GET /api/v1/ml/models`
 
-Lists each model × configuration and whether a trained file exists.
+Lists each model × configuration (16 rows), whether a trained file exists, and the dataset columns it uses.
+
+### CORS
+
+By default the server allows `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:4173` and `http://127.0.0.1:4173`. To allow
+other origins, set a comma-separated list:
+
+```bash
+AIRCASA_CORS_ORIGINS="https://<user>.github.io,http://localhost:5173" uvicorn main:app --port 8000
+```

@@ -353,6 +353,8 @@ export interface RegionSettings {
 export interface AppSettings {
   dataMode: DataMode
   apiBaseUrl: string
+  /** In demo mode, still use the trained models and results served by the FastAPI backend at apiBaseUrl. */
+  mlBackend: boolean
   scenario: DemoScenario
   home: HomeInfo
   theme: ThemePreference

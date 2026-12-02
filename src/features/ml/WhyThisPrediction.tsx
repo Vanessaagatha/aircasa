@@ -4,7 +4,7 @@ import { Card, CardHeader } from '@/components/ui'
 import { fmtDelta, fmtTemp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ForecastResult, ModelResults } from '@/services/mlService'
-import { DEMO_FORMULA, FEATURE_CONFIGS, MODEL_BY_ID } from './models'
+import { COLUMN_LABEL, DEMO_FORMULA, FEATURE_CONFIGS, MODEL_BY_ID } from './models'
 import { ExperimentPlaceholder, ResultBadge } from './Placeholder'
 
 function Block({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
@@ -119,20 +119,23 @@ export function WhyThisPrediction({ result, results }: { result: ForecastResult 
               </div>
               <ul className="space-y-2">
                 {importance.map((r) => (
-                  <li key={r.feature} className="grid grid-cols-[130px_1fr_70px] items-center gap-3 text-[13px]">
-                    <span className="truncate font-mono text-xs text-ink">{r.feature}</span>
+                  <li key={r.feature} className="grid grid-cols-[150px_1fr_70px] items-center gap-3 text-[13px]">
+                    <span className="truncate text-xs text-ink" title={r.feature}>
+                      {COLUMN_LABEL[r.feature] ?? r.feature} <span className="font-mono text-[10px] text-ink-muted">{r.feature}</span>
+                    </span>
                     <span className="h-2.5 overflow-hidden rounded-full bg-canvas">
                       <span
                         className={cn('block h-full rounded-full', r.importanceMean >= 0 ? 'bg-breeze-500' : 'bg-line-strong')}
                         style={{ width: `${Math.max(2, (Math.abs(r.importanceMean) / maxImp) * 100)}%` }}
                       />
                     </span>
-                    <span className="tabular text-right text-xs text-ink-soft">+{r.importanceMean.toFixed(3)} °C</span>
+                    <span className="tabular text-right text-xs text-ink-soft">{r.importanceMean >= 0 ? '+' : '−'}{Math.abs(r.importanceMean).toFixed(3)} °C</span>
                   </li>
                 ))}
               </ul>
               <p className="mt-2 text-xs text-ink-muted">
-                This is a global ranking for the whole model, not a breakdown of this single forecast. It shows reliance, not cause and effect.
+                This is a global ranking for the whole model, not a breakdown of this single forecast. It shows reliance, not cause and effect. A value near
+                zero (or negative) means shuffling that input did not make the model worse.
               </p>
             </div>
           ) : (
