@@ -112,3 +112,25 @@ def test_results_shape():
         assert key in r
     assert r["split"]["rows"]["train"] > r["split"]["rows"]["test"] > 0
     assert len([m for m in r["metrics"] if m["split"] == "test"]) == 16
+
+
+@needs_models
+@pytest.mark.parametrize("model", main.ML_MODELS)
+def test_prediction_is_current_plus_predicted_change(model):
+    """The served forecast must equal T2(t) + the inner estimator's predicted 60-minute change (delta formulation)."""
+    import pandas as pd
+    bundle = main.load_ml_model(model, "full")
+    r = client.post("/api/v1/ml/predict", json={"model": model, "feature_config": "full", "inputs": FULL_INPUTS}).json()
+    row = pd.DataFrame([r["features_used"]])[bundle["features"]]
+    change = float(bundle["pipeline"].estimator_.predict(row)[0])
+    assert r["predicted_temp_c"] == pytest.approx(FULL_INPUTS["indoor_temp_c"] + change, abs=1e-3)
+
+
+def test_backend_unreachable_models_dir_gives_clear_errors(tmp_path, monkeypatch):
+    """No models at all: every ML model is 503 with an actionable message, persistence still works."""
+    monkeypatch.setattr(main, "MODELS_DIR", tmp_path / "missing")
+    for model in main.ML_MODELS:
+        r = client.post("/api/v1/ml/predict", json={"model": model, "feature_config": "full", "inputs": FULL_INPUTS})
+        assert r.status_code == 503 and "train_models.py" in r.json()["detail"]
+    assert client.post("/api/v1/ml/predict", json={"model": "persistence", "inputs": FULL_INPUTS}).status_code == 200
+    assert client.get("/api/v1/health").json()["ml_models_trained"] == 0

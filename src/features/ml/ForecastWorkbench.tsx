@@ -5,7 +5,7 @@ import { useSettings } from '@/context/SettingsContext'
 import { useCurrentWeather, useHistory, useLatestReading } from '@/features/environment/useEnvironment'
 import { fmtDelta, fmtTemp, fmtTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { runForecast, usesMlBackend, type ForecastResult } from '@/services/mlService'
+import { recentChangeFromHistory, runForecast, usesMlBackend, type ForecastResult } from '@/services/mlService'
 import type { Room } from '@/types'
 import {
   CONFIG_IDS,
@@ -63,18 +63,8 @@ export function ForecastWorkbench({ room }: { room: Room }) {
   const loadedInputs = useMemo<ForecastInputs>(() => {
     const current = reading.data?.status === 'ok' ? reading.data.temperatureC : null
     const readingTime = reading.data?.timestamp ? new Date(reading.data.timestamp).getTime() : Date.now()
-    // "Change over the last hour" from the room's own history: the sample closest to 60 minutes before the reading.
-    let recentChangeC: number | null = null
-    if (current != null && history.data?.length) {
-      const target = readingTime - 3_600_000
-      const best = history.data
-        .filter((h) => h.indoorTempC != null)
-        .reduce<{ d: number; v: number } | null>((acc, h) => {
-          const d = Math.abs(new Date(h.timestamp).getTime() - target)
-          return !acc || d < acc.d ? { d, v: h.indoorTempC as number } : acc
-        }, null)
-      if (best && best.d <= 20 * 60_000) recentChangeC = Math.round((current - best.v) * 100) / 100
-    }
+    // "Change over the last hour" from the room's own history (same definition as the training feature dT_1h).
+    const recentChangeC = recentChangeFromHistory(history.data, current, readingTime)
     return {
       indoorTempC: current,
       indoorHumidityPct: reading.data?.status === 'ok' ? reading.data.humidityPct : null,

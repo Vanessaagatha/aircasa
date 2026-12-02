@@ -227,6 +227,25 @@ export interface Prediction {
   /** true for demo-generated values. The UI must label these as not real predictions. */
   isDemo: boolean
   message?: string
+  /** 'trained-model' = /api/v1/ml/predict; absent for the demo heuristic */
+  source?: 'trained-model'
+  /** trained-model forecasts only: how the model was chosen and its measured test accuracy */
+  selection?: PredictionSelection
+  /** trained-model forecasts only: inputs outside the training range (extrapolation) */
+  warnings?: string[]
+  /** true when the model was real but its inputs were synthetic demo readings */
+  inputsAreDemo?: boolean
+}
+
+export interface PredictionSelection {
+  model: string
+  config: string
+  /** e.g. "lowest validation MAE" */
+  criterion: string
+  /** true when the selected config could not run (missing input) and the best runnable config was used instead */
+  fallback: boolean
+  testMaeC: number | null
+  baselineTestMaeC: number | null
 }
 
 /** Past forecast paired with what was later observed. */

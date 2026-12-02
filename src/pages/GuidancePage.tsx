@@ -1,11 +1,52 @@
 import { Link } from 'react-router-dom'
-import { Box, CircleCheck, CircleDashed, CircleOff, Info, RefreshCw, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Box, CircleCheck, CircleDashed, CircleOff, Info, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/ui'
 import { useRooms } from '@/context/RoomsContext'
 import { useSettings } from '@/context/SettingsContext'
 import { useGuidance } from '@/features/guidance/useGuidance'
 import { GuidanceCard } from '@/features/guidance/GuidanceCard'
+import { ForecastProvenance, ForecastSourceBadge } from '@/features/prediction/ForecastProvenance'
+import { fmtDelta, fmtTemp } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import type { Prediction } from '@/types'
+
+/** The forecast the rules receive, shown separately so ML output is never confused with the rule-based cards. */
+function ForecastInputPanel({ p, loading }: { p: Prediction | null; loading: boolean }) {
+  return (
+    <Card className="mb-6">
+      <CardHeader
+        title="60-minute forecast used by the rules"
+        description="A prediction, not a recommendation. The cards below are produced by fixed rules; this forecast is one of their inputs."
+        action={<ForecastSourceBadge p={p} />}
+      />
+      <div className="grid gap-4 p-5 pt-2 md:grid-cols-[auto_1fr] md:items-start">
+        {loading || !p ? (
+          <Skeleton className="h-14 w-56" />
+        ) : p.status === 'ok' ? (
+          <div className="flex items-center gap-3">
+            <span className="tabular text-[22px] font-semibold text-ink">{fmtTemp(p.currentTempC)}</span>
+            <ArrowRight className="size-4 text-ink-muted" />
+            <span className="tabular text-[30px] leading-none font-semibold text-forecast-700">{fmtTemp(p.predictedTempC)}</span>
+            <span className="tabular text-[13px] text-ink-soft">{fmtDelta(p.deltaC)} in 60 min</span>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-ochre-100 bg-ochre-50 p-3 text-[13px] text-ochre-700">
+            <p className="font-medium">{p.status === 'model-unavailable' ? 'Forecast unavailable' : 'Not enough data for a forecast'}</p>
+            <p className="mt-0.5 opacity-90">{p.message}</p>
+            <p className="mt-1 text-xs text-ink-muted">Rules that need the forecast use the current readings only.</p>
+          </div>
+        )}
+        <div className="space-y-2">
+          {p && !loading && <ForecastProvenance p={p} />}
+          <p className="text-[11px] leading-4 text-ink-muted">
+            Used by: <span className="font-medium text-ink-soft">Potential indoor overheating</span> (can trigger it when the forecast reaches the warm-room
+            threshold) and <span className="font-medium text-ink-soft">Natural ventilation</span> (shown as context only; it does not change that rule).
+          </p>
+        </div>
+      </div>
+    </Card>
+  )
+}
 
 function ValidityChip({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -76,6 +117,8 @@ export default function GuidancePage() {
           <ShieldCheck className="size-3.5" /> Rule-based, not AI-generated. No cooling outcome is guaranteed.
         </p>
       </div>
+
+      <ForecastInputPanel p={g.prediction.data} loading={g.prediction.loading} />
 
       {g.errors.length > 0 && (
         <div className="mb-4 space-y-2">

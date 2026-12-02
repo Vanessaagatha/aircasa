@@ -7,8 +7,12 @@ and are displayed as "—".
 
 The server must allow CORS from the frontend origin (e.g. `http://localhost:5173`).
 
-Errors: return a non-2xx status with `{"detail": "message"}`. A **503** from `/api/v1/predict` is shown as
-"Prediction model unavailable" rather than a generic error.
+Errors: return a non-2xx status with `{"detail": "message"}`. A **503** from `/api/v1/ml/predict` is shown as
+"Model unavailable" rather than a generic error.
+
+> **Room forecasts use `/api/v1/ml/*`.** Since 0.4.1 the Overview and Recommendations pages forecast with `POST /api/v1/ml/predict` and
+> `GET /api/v1/ml/results` (see the machine learning section below). The room-based `POST /api/v1/predict` below is a **legacy contract**
+> that the app no longer calls; `backend/main.py` keeps it as a 503 placeholder.
 
 ---
 
@@ -78,7 +82,7 @@ Errors: return a non-2xx status with `{"detail": "message"}`. A **503** from `/a
 
 Return rows oldest first. Use `null` for gaps; charts show them as breaks.
 
-## `POST /api/v1/predict`
+## `POST /api/v1/predict` (legacy, not called by the app)
 
 Request:
 

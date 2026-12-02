@@ -35,6 +35,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useHousehold } from '@/context/HouseholdContext'
 import { Avatar } from '@/components/Avatar'
 import { AlertsBanner } from '@/features/guidance/AlertsBanner'
+import { ForecastProvenance, ForecastSourceBadge } from '@/features/prediction/ForecastProvenance'
 import { RoomPreview } from '@/features/rooms/RoomPreview'
 import { totalHeatNow } from '@/features/rooms/appliances'
 
@@ -387,7 +388,7 @@ function SelectedRoomPanel() {
         <CardHeader
           title="Next 60 minutes"
           description="Forecast indoor temperature"
-          action={p?.isDemo ? <DemoLabel>Demo</DemoLabel> : undefined}
+          action={<ForecastSourceBadge p={p} />}
         />
         <div className="flex flex-1 flex-col p-5">
           {prediction.loading ? (
@@ -398,6 +399,7 @@ function SelectedRoomPanel() {
             <div className="rounded-xl border border-ochre-100 bg-ochre-50 p-4 text-[13px] text-ochre-700">
               <p className="font-medium">{p?.status === 'model-unavailable' ? 'Model unavailable' : 'Not enough data'}</p>
               <p className="mt-0.5 opacity-90">{p?.message}</p>
+              {p?.currentTempC != null && <p className="mt-2 text-ink-soft">Current temperature: {fmtTemp(p.currentTempC)}</p>}
             </div>
           ) : (
             <>
@@ -408,13 +410,11 @@ function SelectedRoomPanel() {
                 </Badge>
               </div>
               <p className="mt-2 text-[13px] text-ink-muted">
-                From {fmtTemp(p.currentTempC)} now, for {fmtTime(p.targetTime)}.
+                From <span className="tabular font-medium text-ink">{fmtTemp(p.currentTempC)}</span> now ({fmtTime(p.generatedAt)}), for {fmtTime(p.targetTime)}.
               </p>
             </>
           )}
-          <p className="mt-auto pt-4 text-[11px] leading-4 text-ink-muted">
-            {p?.isDemo ? 'DEMO DATA — NOT A REAL MODEL PREDICTION. ' : ''}Source: {p?.modelName ?? '…'}
-          </p>
+          <div className="mt-auto pt-4">{p && !prediction.loading && <ForecastProvenance p={p} />}</div>
           <Link to="/app/prediction" className="mt-2 text-xs font-medium text-breeze-700 hover:underline">
             Open forecast details
           </Link>

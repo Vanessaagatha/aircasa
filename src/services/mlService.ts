@@ -235,18 +235,74 @@ export interface ModelResults {
   selected: { model: ModelId; config: FeatureConfigId; criterion: string } | null
 }
 
+/** The results file is ~1 MB; several widgets need it, so share one request per base URL for a short time. */
+const RESULTS_TTL_MS = 30_000
+const resultsCache = new Map<string, { at: number; promise: Promise<ModelResults | null> }>()
+
 /** Returns null in demo mode or when the backend has no results yet (the UI then shows placeholders). */
 export async function getModelResults(ctx: DataContext): Promise<ModelResults | null> {
   if (!usesMlBackend(ctx)) {
     await sleep(120)
     return null
   }
-  try {
-    return await apiRequest<ModelResults>(ctx.apiBaseUrl, API_PATHS.mlResults, { timeoutMs: 15000 })
-  } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 503)) return null
-    throw e
+  const key = ctx.apiBaseUrl
+  const hit = resultsCache.get(key)
+  if (hit && Date.now() - hit.at < RESULTS_TTL_MS) return hit.promise
+  const promise = (async () => {
+    try {
+      return await apiRequest<ModelResults>(ctx.apiBaseUrl, API_PATHS.mlResults, { timeoutMs: 15000 })
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 503)) return null
+      throw e
+    }
+  })()
+  resultsCache.set(key, { at: Date.now(), promise })
+  // never cache a failure: the next caller retries
+  promise.then((r) => r === null && resultsCache.delete(key)).catch(() => resultsCache.delete(key))
+  return promise
+}
+
+/** Forget cached results (e.g. after the user re-tests the connection). */
+export function clearModelResultsCache(): void {
+  resultsCache.clear()
+}
+
+/**
+ * Indoor temperature now minus the sample closest to 60 minutes earlier (within ±20 min), from the room's history.
+ * Matches the training feature dT_1h = T2(t) − T2(t − 60 min). Returns null when no suitable sample exists.
+ */
+export function recentChangeFromHistory(
+  history: { timestamp: string; indoorTempC: number | null }[] | null | undefined,
+  currentTempC: number | null,
+  readingTimeMs: number,
+): number | null {
+  if (currentTempC == null || !history?.length) return null
+  const target = readingTimeMs - 3_600_000
+  let best: { d: number; v: number } | null = null
+  for (const h of history) {
+    if (h.indoorTempC == null) continue
+    const d = Math.abs(new Date(h.timestamp).getTime() - target)
+    if (!best || d < best.d) best = { d, v: h.indoorTempC }
   }
+  return best && best.d <= 20 * 60_000 ? round(currentTempC - best.v, 2) : null
+}
+
+/**
+ * The model to use for automatic forecasts: the one selected on validation MAE if its inputs are available,
+ * otherwise the trained model with the lowest validation MAE among configurations whose inputs are available.
+ * Never looks at test results. Returns null when no trained model can run with these inputs.
+ */
+export function pickRunnableModel(
+  results: ModelResults,
+  inputs: ForecastInputs,
+): { model: ModelId; config: FeatureConfigId; fallback: boolean } | null {
+  const runnable = (config: FeatureConfigId) => FEATURE_CONFIGS[config].inputs.every((k) => inputs[k] != null && Number.isFinite(inputs[k]))
+  const sel = results.selected
+  if (sel && sel.model !== 'persistence' && runnable(sel.config)) return { model: sel.model, config: sel.config, fallback: false }
+  const candidates = results.metrics
+    .filter((m) => m.split === 'validation' && m.model !== 'persistence' && FEATURE_CONFIGS[m.config] && runnable(m.config))
+    .sort((a, b) => a.mae - b.mae)
+  return candidates.length ? { model: candidates[0].model, config: candidates[0].config, fallback: true } : null
 }
 
 // ---------------------------------------------------------------- side-by-side comparison
