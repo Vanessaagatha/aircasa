@@ -50,6 +50,8 @@ export interface RoomViewer3DProps {
   hideCaptions?: boolean
   /** draw the room's appliances (non-interactive) */
   showAppliances?: boolean
+  /** let the page behind show through the canvas (landing hero) */
+  transparent?: boolean
 }
 
 function ToolButton({ active, onClick, label, children }: { active?: boolean; onClick: () => void; label: string; children: ReactNode }) {
@@ -85,6 +87,7 @@ export default function RoomViewer3D({
   overlay,
   hideCaptions = false,
   showAppliances = false,
+  transparent = false,
 }: RoomViewer3DProps) {
   const { resolvedTheme, settings: appSettings } = useSettings()
   const dark = resolvedTheme === 'dark'
@@ -129,6 +132,7 @@ export default function RoomViewer3D({
               view={view}
               viewNonce={nonce}
               dark={dark}
+              transparent={transparent}
             >
               {showAppliances && <ApplianceMeshes room={room} />}
               {sceneChildren}

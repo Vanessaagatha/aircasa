@@ -6,6 +6,7 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { useAuth } from '@/context/AuthContext'
 import { Button } from '@/components/ui'
 import { LazyRoomViewer } from '@/features/rooms/LazyRoomViewer'
+import { RoomPreview } from '@/features/rooms/RoomPreview'
 import heroDay from '@/assets/landing/hero-day.webp'
 import heroNight from '@/assets/landing/hero-night.webp'
 import whoFor from '@/assets/landing/who-for.webp'
@@ -13,7 +14,7 @@ import ctaSunset from '@/assets/landing/cta-sunset.webp'
 import { demoRooms } from '@/data/demoRooms'
 import { cn } from '@/lib/utils'
 
-// the 3D card shows a furnished bedroom; only ceiling-mounted appliances are drawn so they do not collide with furniture
+// the hero shows a furnished bedroom; only ceiling-mounted appliances are drawn so they do not collide with furniture
 const heroRoom = { ...demoRooms[0], appliances: (demoRooms[0].appliances ?? []).filter((a) => a.type === 'ceiling-fan' || a.type === 'lighting') }
 
 const NAV = [
@@ -115,10 +116,16 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* Hero: the street illustration (day; night in dark mode). On large screens the text sits over its sky. */}
-      <section className="relative -mt-16 overflow-hidden lg:min-h-[min(820px,100svh)]">
-        <div className="relative z-10 mx-auto max-w-6xl px-5 pt-24 pb-10 lg:pt-36 lg:pb-40">
-          <div className="max-w-[34rem]">
+      {/* Hero: the rotating 3D room standing in front of the painted street (night street in dark mode) */}
+      <section className="relative -mt-16 overflow-hidden">
+        <div className="absolute inset-0" aria-hidden>
+          <img src={heroDay} alt="" className="size-full object-cover object-[70%_55%] dark:hidden" fetchPriority="high" />
+          <img src={heroNight} alt="" className="hidden size-full object-cover object-[70%_55%] dark:block" loading="lazy" />
+          {/* soften the picture behind the text: top-down on phones, left-to-right on large screens */}
+          <div className="absolute inset-0 bg-gradient-to-b from-canvas via-canvas/85 to-canvas/30 lg:bg-gradient-to-r lg:from-canvas lg:from-20% lg:via-canvas/70 lg:via-45% lg:to-canvas/5" />
+        </div>
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pt-28 pb-24 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:pt-36 lg:pb-32">
+          <div>
             <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-surface/85 px-3 py-1 text-[13px] font-medium text-breeze-700 shadow-card backdrop-blur">
               <span className="size-2 rounded-full bg-[#f6b649]" aria-hidden />
               For first homes in Jakarta and nearby
@@ -142,21 +149,19 @@ export default function LandingPage() {
               Prototype running on demo data
             </p>
           </div>
-        </div>
 
-        {/* The illustration: below the text on phones, full-bleed behind it on large screens */}
-        <div className="relative aspect-[4/3] w-full sm:aspect-[16/9] lg:absolute lg:inset-0 lg:aspect-auto">
-          <img src={heroDay} alt="Illustration of a terraced house on a Jakarta street, its upstairs bedroom shown cut away" className="size-full object-cover object-[70%_50%] dark:hidden" fetchPriority="high" />
-          <img src={heroNight} alt="The same street at night, with the bedroom lamp on" className="hidden size-full object-cover object-[70%_50%] dark:block" loading="lazy" />
-          {/* fade the left side into the page so the headline stays readable */}
-          <div className="absolute inset-0 hidden bg-gradient-to-r from-canvas from-25% via-canvas/75 via-45% to-transparent to-65% lg:block" aria-hidden />
-          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-canvas to-transparent lg:hidden" aria-hidden />
-        </div>
-        {/* illustrative readings for the cut-away bedroom: under the picture on phones, on it on large screens */}
-        <div className="relative z-10 flex flex-wrap gap-2 px-5 pt-4 pb-10 lg:absolute lg:right-[6%] lg:bottom-12 lg:p-0">
-          <Reading label="Indoor now" value="29.4°C" className="bg-breeze-50 text-breeze-700" />
-          <Reading label="In 60 minutes" value="30.1°C" className="bg-forecast-50 text-forecast-700" />
-          <Reading label="Humidity" value="68%" className="bg-mist-50 text-mist-700" />
+          <div className="relative">
+            <div className="relative aspect-[5/4] overflow-hidden rounded-[32px] border border-white/70 bg-surface/45 shadow-lift backdrop-blur-[3px] dark:border-line dark:bg-canvas/55">
+              <LazyRoomViewer room={heroRoom} furnished autoRotate toolbar={false} defaultLabels={false} showCompass showAppliances transparent />
+              <p className="absolute top-4 left-4 rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-ink-muted ring-1 ring-line">Illustrative values, drag to rotate</p>
+            </div>
+            {/* Illustrative readings, in the app's own colours */}
+            <div className="absolute -bottom-6 left-4 flex flex-wrap gap-2 sm:left-6">
+              <Reading label="Indoor now" value="29.4°C" className="bg-breeze-50 text-breeze-700" />
+              <Reading label="In 60 minutes" value="30.1°C" className="bg-forecast-50 text-forecast-700" />
+              <Reading label="Humidity" value="68%" className="hidden bg-mist-50 text-mist-700 sm:block" />
+            </div>
+          </div>
         </div>
       </section>
 
@@ -166,9 +171,13 @@ export default function LandingPage() {
           <h2 className="text-3xl font-bold tracking-[-0.025em] sm:text-4xl">One room, all in one place</h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Tile className="bg-breeze-100 sm:col-span-2 lg:row-span-2" icon={Box} ink="text-breeze-700" title="Your room in 3D" body="Built from a tape measure: size, windows, doors and which way it faces.">
-              <div className="relative mt-4 h-64 overflow-hidden rounded-2xl bg-canvas sm:h-80">
-                <LazyRoomViewer room={heroRoom} furnished autoRotate toolbar={false} defaultLabels={false} showCompass showAppliances />
-                <p className="absolute top-3 left-3 rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-ink-muted ring-1 ring-line">Drag to rotate</p>
+              <div className="mt-4 grid grid-cols-3 gap-3">
+                {demoRooms.map((r) => (
+                  <div key={r.id} className="rounded-2xl bg-surface/80 p-2">
+                    <RoomPreview room={r} className="h-24 w-full sm:h-44" />
+                    <p className="mt-1 truncate text-center text-[12px] font-medium text-ink-soft">{r.name}</p>
+                  </div>
+                ))}
               </div>
             </Tile>
             <Tile className="bg-[#e5dcf5] dark:bg-forecast-50" icon={ChartLine} ink="text-forecast-700" title="60-minute forecast" body="Know an hour early if it will warm up.">

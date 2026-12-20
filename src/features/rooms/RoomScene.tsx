@@ -30,6 +30,8 @@ export interface RoomSceneProps {
   view?: CameraView
   viewNonce?: number
   dark?: boolean
+  /** no background colour or fog, so the page behind the canvas shows through */
+  transparent?: boolean
   /** extra scene content (simulation overlays, appliances) */
   children?: ReactNode
 }
@@ -407,6 +409,7 @@ export function RoomScene({
   view = 'perspective',
   viewNonce = 0,
   dark = false,
+  transparent = false,
   children,
 }: RoomSceneProps) {
   const E = dark ? ENV.dark : ENV.light
@@ -460,8 +463,8 @@ export function RoomScene({
 
   return (
     <>
-      <color attach="background" args={[E.bg]} />
-      <fog attach="fog" args={[E.bg, 22, 48]} />
+      {!transparent && <color attach="background" args={[E.bg]} />}
+      {!transparent && <fog attach="fog" args={[E.bg, 22, 48]} />}
       <hemisphereLight args={['#ffffff', E.hemiGround, E.hemi]} />
       <directionalLight
         position={[6, 10, 5]}
@@ -494,7 +497,8 @@ export function RoomScene({
       {/* ground + floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]} receiveShadow>
         <circleGeometry args={[60, 64]} />
-        <meshStandardMaterial color={E.ground} roughness={1} />
+        {/* transparent mode keeps only the room's soft shadow on the "ground" */}
+        {transparent ? <shadowMaterial transparent opacity={0.18} /> : <meshStandardMaterial color={E.ground} roughness={1} />}
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
