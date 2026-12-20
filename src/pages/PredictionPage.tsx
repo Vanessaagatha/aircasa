@@ -61,7 +61,7 @@ export default function PredictionPage() {
     <div>
       <PageHeader
         title="AI Forecast"
-        description={`Living-room temperature (T2) for ${room.name.toLowerCase()}, 60 minutes ahead — compare a baseline with three machine learning models.`}
+        description={`${room.name}, 60 minutes ahead.`}
         actions={
           view === 'log' && <Button
             size="sm"

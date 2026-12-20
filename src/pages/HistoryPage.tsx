@@ -111,7 +111,7 @@ export default function HistoryPage() {
     <div>
       <PageHeader
         title="History & Analytics"
-        description="Observed values are solid lines; forecasts are dashed. Click legend items to hide a series; drag the handles under the temperature chart to zoom."
+        description="Solid = measured, dashed = forecast."
         actions={demo ? <Badge tone="ochre" icon={<FlaskConical className="size-3" />}>Demo data</Badge> : undefined}
       />
 

@@ -80,7 +80,7 @@ export default function AnalyticsPage() {
     <div>
       <PageHeader
         title="AI Model Analytics"
-        description="How the 60-minute living-room temperature forecast was built and evaluated: data, exploratory analysis, features, models and results."
+        description="How the 60-minute forecast was built and tested."
         actions={
           <Segmented<FeatureConfigId>
             ariaLabel="Feature configuration"

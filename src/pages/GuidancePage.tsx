@@ -93,7 +93,7 @@ export default function GuidancePage() {
     <div>
       <PageHeader
         title="Recommendations"
-        description={`Considerations for ${room.name.toLowerCase()}, produced by transparent rules from current readings, weather and the room’s openings.`}
+        description={`What to do in ${room.name.toLowerCase()} right now, and why.`}
         actions={
           <Button size="sm" icon={<RefreshCw className="size-3.5" />} onClick={g.reload}>
             Re-evaluate

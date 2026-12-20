@@ -192,7 +192,7 @@ export default function RoomsPage() {
   if (!draft) {
     return (
       <div>
-        <PageHeader title="My Room" description="Describe each room so AirCasa can relate readings and guidance to it." />
+        <PageHeader title="My Room" description="Describe your rooms." />
         <Card>
           <EmptyState
             icon={<Box className="size-5" />}
@@ -234,7 +234,7 @@ export default function RoomsPage() {
     <div>
       <PageHeader
         title="My Room"
-        description="Explore temperature, humidity and windows in 3D, or switch to layout to edit the room. Drag to rotate, scroll to zoom."
+        description="Drag to rotate, scroll to zoom."
         actions={
           <>
             <Button

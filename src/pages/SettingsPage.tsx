@@ -125,7 +125,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="Settings" description="Preferences for you and this household. Changes save automatically." />
+      <PageHeader title="Settings" description="Changes save automatically." />
       <div className="grid gap-6 lg:grid-cols-[230px_1fr]">
         <nav aria-label="Settings sections" className="scrollbar-thin -mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:p-0">
           {SECTIONS.map((s) => (

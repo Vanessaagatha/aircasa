@@ -222,7 +222,7 @@ function WhatIf({ room }: { room: Room }) {
     <div>
       <PageHeader
         title="What-If Simulator"
-        description="Change the environmental inputs and compare the forecast and recommendations against the current situation."
+        description="Change a condition, see the forecast change."
         actions={
           <Button size="sm" icon={<RotateCcw className="size-3.5" />} onClick={() => setModified(original)}>
             Reset to current

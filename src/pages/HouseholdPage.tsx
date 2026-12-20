@@ -61,7 +61,7 @@ export default function HouseholdPage() {
     <div>
       <PageHeader
         title="Household"
-        description="People who share this home in AirCasa. Members see the same rooms, comments and activity."
+        description="Everyone who shares this home."
         actions={
           h.role && h.role !== 'owner' ? (
             <Button
