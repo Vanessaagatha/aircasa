@@ -183,6 +183,16 @@ input[type='range'] {
   outline: none;
 }
 
+/* Landing clouds: a slow sideways drift (stopped by reduced motion below) */
+@keyframes ac-drift {
+  from {
+    transform: translateX(-24px);
+  }
+  to {
+    transform: translateX(24px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
