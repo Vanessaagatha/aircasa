@@ -183,7 +183,7 @@ def write_markdown(results: dict, path: Path) -> None:
     ]
     for r in e["byModel"]:
         lines.append(f"| {r['model']} | {r['config']} | {r['maeInRange']:.3f} | {r['maeAboveRange']:.3f} |")
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 # ----------------------------------------------------------------------------- main
@@ -286,7 +286,7 @@ def main() -> None:
         "predictions": predictions,
         "selected": {"model": best["model"], "config": best["config"], "criterion": "lowest validation MAE"},
     }
-    (args.out / "model_results.json").write_text(json.dumps(results, indent=1))
+    (args.out / "model_results.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
     write_markdown(results, args.out / "model_results.md")
     print(f"\nSaved models and results to {args.out.resolve()}")
     print("Selected (lowest validation MAE):", best["model"], best["config"])

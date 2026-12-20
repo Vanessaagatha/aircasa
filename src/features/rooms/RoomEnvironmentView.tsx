@@ -199,8 +199,8 @@ export function RoomEnvironmentView({ room }: { room: Room }) {
         }
       />
 
-      {/* Controls */}
-      <div className="absolute top-3 left-3 w-[min(280px,calc(100%-1.5rem))] space-y-2">
+      {/* Controls. z-30 keeps them above the 3D markers, which drei renders with z-index up to 20 (zIndexRange). */}
+      <div className="absolute top-3 left-3 z-30 w-[min(280px,calc(100%-1.5rem))] space-y-2">
         <div className="rounded-xl bg-surface/95 p-3 shadow-card ring-1 ring-line backdrop-blur">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[13px] font-semibold text-ink">{room.name}</p>
@@ -256,7 +256,7 @@ export function RoomEnvironmentView({ room }: { room: Room }) {
       </div>
 
       {detail && (
-        <div className="absolute right-3 bottom-3 w-[min(240px,calc(100%-1.5rem))] rounded-xl bg-surface/95 p-3 shadow-card ring-1 ring-line backdrop-blur">
+        <div className="absolute right-3 bottom-3 z-30 w-[min(240px,calc(100%-1.5rem))] rounded-xl bg-surface/95 p-3 shadow-card ring-1 ring-line backdrop-blur">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[12px] font-semibold text-ink">{detail.title}</p>
             <button onClick={() => setSelected(null)} aria-label="Close details" className="text-ink-muted hover:text-ink">

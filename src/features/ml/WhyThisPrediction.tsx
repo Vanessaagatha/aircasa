@@ -64,11 +64,11 @@ export function WhyThisPrediction({ result, results }: { result: ForecastResult 
           <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
             {result.featuresUsed.map((f) => (
               <li key={f.label} className="flex justify-between gap-3 border-b border-line/70 py-1 text-[13px]">
-                <span>
+                <span className="min-w-0">
                   {f.label}
                   {f.column !== '—' && <span className="ml-1.5 font-mono text-[11px] text-ink-muted">{f.column}</span>}
                 </span>
-                <span className="tabular font-medium text-ink">{f.value}</span>
+                <span className="tabular shrink-0 font-medium whitespace-nowrap text-ink">{f.value}</span>
               </li>
             ))}
           </ul>

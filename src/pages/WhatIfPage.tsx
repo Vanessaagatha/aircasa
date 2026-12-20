@@ -9,7 +9,7 @@ import { GuidanceCard, priorityLabel } from '@/features/guidance/GuidanceCard'
 import { evaluateGuidance } from '@/features/guidance/guidanceRules'
 import { CONFIG_IDS, DEMO_FORMULA, FEATURE_CONFIGS, MODELS, hourOf, type FeatureConfigId, type ForecastInputs, type ForecastMethod } from '@/features/ml/models'
 import { useModelResults } from '@/features/ml/useModelResults'
-import { fmtDelta, fmtTemp } from '@/lib/format'
+import { fmtDelta, fmtTemp, fmtTime } from '@/lib/format'
 import { clamp, cn } from '@/lib/utils'
 import { runForecast, type ForecastResult } from '@/services/mlService'
 import type { Prediction, Recommendation, Room, SensorReading, WeatherData } from '@/types'
@@ -36,6 +36,14 @@ interface SliderDef {
   step: number
   /** which parts of AirCasa use this value */
   usedBy: string
+  /** optional display format; replaces "<value> <unit>" */
+  format?: (v: number) => string
+}
+
+/** 13.5 → "13:30" (or "01:30 PM"), following the 12/24-hour setting */
+function clockTime(hours: number): string {
+  const total = Math.round(hours * 60)
+  return fmtTime(new Date(2000, 0, 1, Math.floor(total / 60) % 24, total % 60).toISOString())
 }
 
 const SLIDERS: SliderDef[] = [
@@ -47,7 +55,7 @@ const SLIDERS: SliderDef[] = [
   { key: 'pm25', label: 'Outdoor PM2.5', unit: 'µg/m³', min: 0, max: 250, step: 1, usedBy: 'Recommendations only (not a model input)' },
   { key: 'rainProbabilityPct', label: 'Rain probability', unit: '%', min: 0, max: 100, step: 5, usedBy: 'Recommendations only (not a model input)' },
   { key: 'recentChangeC', label: 'Indoor change over the last hour', unit: '°C', min: -3, max: 3, step: 0.1, usedBy: 'ML models (Config C & D) · demo formula' },
-  { key: 'hourOfDay', label: 'Time of day', unit: 'h', min: 0, max: 23.5, step: 0.5, usedBy: 'ML models (Config C & D) · recommendations (sun-facing windows)' },
+  { key: 'hourOfDay', label: 'Time of day', unit: 'h', min: 0, max: 23.5, step: 0.5, usedBy: 'ML models (Config C & D) · recommendations (sun-facing windows)', format: clockTime },
 ]
 
 const FALLBACK: Scenario = { indoorTempC: 29, indoorHumidityPct: 70, outdoorTempC: 31, outdoorHumidityPct: 70, windSpeedMs: 2, pm25: 30, rainProbabilityPct: 20, recentChangeC: 0.3, hourOfDay: 14 }
@@ -287,7 +295,8 @@ function WhatIf({ room }: { room: Room }) {
         </Card>
 
         <div className="space-y-4">
-          <Card>
+          {/* Sticky on wide screens so the result stays in view while you drag the lower sliders. */}
+          <Card className="xl:sticky xl:top-20 xl:z-10 xl:shadow-lift">
             <CardHeader title="Original vs modified" description={`Forecast of living-room temperature 60 minutes ahead using ${method === 'demo-formula' ? DEMO_FORMULA.name : MODELS.find((m) => m.id === method)?.name}.`} />
             <div className="grid gap-4 p-5 sm:grid-cols-2">
               <Outcome title="Original (current readings)" f={fOrig} recCount={gOrig.recommendations.length} />
@@ -333,6 +342,7 @@ function WhatIf({ room }: { room: Room }) {
 function Slider({ def, value, original, changed, onChange }: { def: SliderDef; value: number; original: number; changed: boolean; onChange: (v: number) => void }) {
   const pct = (v: number) => ((clamp(v, def.min, def.max) - def.min) / (def.max - def.min)) * 100
   const decimals = def.step < 1 ? 1 : 0
+  const show = (v: number) => (def.format ? def.format(v) : v.toFixed(decimals))
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
@@ -340,10 +350,10 @@ function Slider({ def, value, original, changed, onChange }: { def: SliderDef; v
           {def.label}
         </label>
         <span className={cn('tabular text-[13px] font-semibold', changed ? 'text-breeze-700' : 'text-ink')}>
-          {value.toFixed(decimals)} {def.unit}
+          {def.format ? show(value) : `${show(value)} ${def.unit}`}
           {changed && (
             <span className="ml-1.5 text-[11px] font-normal text-ink-muted">
-              (was {original.toFixed(decimals)})
+              (was {show(original)})
             </span>
           )}
         </span>
@@ -356,6 +366,7 @@ function Slider({ def, value, original, changed, onChange }: { def: SliderDef; v
           max={def.max}
           step={def.step}
           value={clamp(value, def.min, def.max)}
+          aria-valuetext={def.format ? show(value) : `${show(value)} ${def.unit}`}
           onChange={(e) => onChange(Number(e.target.value))}
           className="w-full accent-breeze-600"
         />

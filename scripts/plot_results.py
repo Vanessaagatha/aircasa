@@ -20,7 +20,7 @@ ap.add_argument("--results", type=Path, default=Path("backend/models/model_resul
 ap.add_argument("--out", type=Path, default=Path("docs/figures"))
 args = ap.parse_args()
 args.out.mkdir(parents=True, exist_ok=True)
-r = json.loads(args.results.read_text())
+r = json.loads(args.results.read_text(encoding="utf-8"))
 
 # AirCasa palette (forest green, teal, sage, ochre)
 COL = {"persistence": "#8a8f87", "linear-regression": "#2f7f86", "random-forest": "#2f5d3a", "gradient-boosting": "#c07a2c"}

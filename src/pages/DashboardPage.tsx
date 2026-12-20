@@ -159,6 +159,9 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Forecast and top consideration first: they are what the user acts on. Raw readings follow. */}
+      {selectedRoom && <SelectedRoomPanel />}
+
       {/* Metrics */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard
@@ -297,7 +300,7 @@ export default function DashboardPage() {
         <div className="mb-4 flex items-end justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold tracking-[-0.01em]">Your rooms</h2>
-            <p className="text-[13px] text-ink-muted">Select a room to see its details below.</p>
+            <p className="text-[13px] text-ink-muted">Select a room to show its forecast and details at the top of this page.</p>
           </div>
           <Button
             size="sm"
@@ -337,8 +340,6 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
-
-      {selectedRoom && <SelectedRoomPanel />}
     </div>
   )
 }
@@ -361,29 +362,7 @@ function SelectedRoomPanel() {
     )
 
   return (
-    <section className="mt-10 grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-1">
-        <CardHeader title={room.name} description="Room details" action={<Link to="/app/rooms"><Button size="sm">Open room</Button></Link>} />
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-[13px]">
-          {[
-            ['Dimensions', `${room.dimensions.length} × ${room.dimensions.width} × ${room.dimensions.height} m`],
-            ['Floor area', `${floorArea(room.dimensions).toFixed(1)} m²`],
-            ['Volume', `${roomVolume(room.dimensions).toFixed(1)} m³`],
-            ['Front wall faces', compassLabel[room.orientation]],
-            ['Window area', `${windowArea(room).toFixed(2)} m²`],
-            ['Openable window area', `${windowArea(room, true).toFixed(2)} m²`],
-            ['Floor', `Level ${room.floorLevel}`],
-            ['Cooling', [room.hasCeilingFan && 'Fan', room.hasAirConditioner && 'Air conditioner'].filter(Boolean).join(', ') || 'None recorded'],
-            ['Appliances', `${(room.appliances ?? []).length} recorded`],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <dt className="text-ink-muted">{k}</dt>
-              <dd className="tabular mt-0.5 font-medium text-ink">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-
+    <section className="mb-6 grid gap-4 lg:grid-cols-3">
       <Card className="flex flex-col">
         <CardHeader
           title="Next 60 minutes"
@@ -443,6 +422,28 @@ function SelectedRoomPanel() {
             See all guidance
           </Link>
         </div>
+      </Card>
+
+      <Card>
+        <CardHeader title={room.name} description="Room details" action={<Link to="/app/rooms"><Button size="sm">Open room</Button></Link>} />
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-[13px]">
+          {[
+            ['Dimensions', `${room.dimensions.length} × ${room.dimensions.width} × ${room.dimensions.height} m`],
+            ['Floor area', `${floorArea(room.dimensions).toFixed(1)} m²`],
+            ['Volume', `${roomVolume(room.dimensions).toFixed(1)} m³`],
+            ['Front wall faces', compassLabel[room.orientation]],
+            ['Window area', `${windowArea(room).toFixed(2)} m²`],
+            ['Openable window area', `${windowArea(room, true).toFixed(2)} m²`],
+            ['Floor', `Level ${room.floorLevel}`],
+            ['Cooling', [room.hasCeilingFan && 'Fan', room.hasAirConditioner && 'Air conditioner'].filter(Boolean).join(', ') || 'None recorded'],
+            ['Appliances', `${(room.appliances ?? []).length} recorded`],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-ink-muted">{k}</dt>
+              <dd className="tabular mt-0.5 font-medium text-ink">{v}</dd>
+            </div>
+          ))}
+        </dl>
       </Card>
     </section>
   )

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChevronDown, FlaskConical, LogOut, Menu, Server, Settings, UserRound, Users, X } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import { Avatar } from '@/components/Avatar'
+import { Skeleton } from '@/components/ui'
 import { ThemeSwitch, ThemeToggle } from '@/components/ThemeToggle'
 import { NAV_GROUPS, NAV_ITEMS } from './navigation'
 import { useSettings } from '@/context/SettingsContext'
@@ -192,6 +193,21 @@ function AccountMenu() {
   )
 }
 
+/** Shown inside the page area while a lazily loaded page downloads, so the sidebar and header stay in place. */
+function PageFallback() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading page">
+      <Skeleton className="h-8 w-64" />
+      <Skeleton className="h-4 w-96 max-w-full" />
+      <div className="grid gap-4 md:grid-cols-3">
+        <Skeleton className="h-36" />
+        <Skeleton className="h-36" />
+        <Skeleton className="h-36" />
+      </div>
+    </div>
+  )
+}
+
 export function AppShell() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
@@ -256,7 +272,9 @@ export function AppShell() {
       </header>
 
       <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <Outlet />
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )
