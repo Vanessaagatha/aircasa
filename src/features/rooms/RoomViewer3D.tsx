@@ -141,7 +141,7 @@ export default function RoomViewer3D({
 
       {toolbar && (
         <>
-          <div className="absolute top-3 right-3 flex items-center gap-0.5 rounded-xl border border-line bg-surface/95 p-1 shadow-card backdrop-blur">
+          <div className="absolute top-3 right-3 z-30 flex items-center gap-0.5 rounded-xl border border-line bg-surface/95 p-1 shadow-card backdrop-blur">
             <ToolButton active={view === 'perspective'} onClick={() => request('perspective')} label="3D view">
               <Box className="size-4" />
             </ToolButton>
@@ -160,7 +160,7 @@ export default function RoomViewer3D({
             </ToolButton>
           </div>
           {!hideCaptions && (
-          <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2">
+          <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex flex-wrap items-end justify-between gap-2">
             <p className="rounded-lg bg-surface/90 px-2.5 py-1.5 text-[11px] leading-4 text-ink-muted shadow-sm ring-1 ring-line backdrop-blur">
               Geometry editor. Airflow and heat estimates are on the Simulation page.
             </p>

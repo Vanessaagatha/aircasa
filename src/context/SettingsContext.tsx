@@ -7,6 +7,7 @@ import { setDisplayPrefs } from '@/lib/format'
 export const DEFAULT_SETTINGS: AppSettings = {
   dataMode: 'demo',
   apiBaseUrl: 'http://localhost:8000',
+  mlBackend: false,
   scenario: 'typical',
   home: {
     homeName: 'My home',
@@ -120,7 +121,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((s) => ({ ...s, ...patch }))
-    if ('dataMode' in patch || 'scenario' in patch || 'apiBaseUrl' in patch) setDataVersion((v) => v + 1)
+    if ('dataMode' in patch || 'scenario' in patch || 'apiBaseUrl' in patch || 'mlBackend' in patch) setDataVersion((v) => v + 1)
   }, [])
 
   const updateHome = useCallback((patch: Partial<AppSettings['home']>) => {

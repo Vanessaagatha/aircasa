@@ -36,7 +36,7 @@ export default function EnvironmentPage() {
     <div>
       <PageHeader
         title="Environmental Data"
-        description={`Outdoor conditions around ${settings.home.district}, ${settings.home.city}, and the status of each room sensor.`}
+        description={`Outdoors in ${settings.home.district}, and your room sensors.`}
         actions={
           <>
             {demo && <Badge tone="ochre">Demo data</Badge>}

@@ -35,58 +35,34 @@ const NAV = [
 ]
 
 const FEATURES = [
-  {
-    icon: Box,
-    title: 'A simple 3D model of your room',
-    body: 'Enter the length, width and height, place windows, doors and appliances, and set which way the room faces. The model updates as you type.',
-  },
-  {
-    icon: CloudSun,
-    title: 'Indoor and outdoor conditions together',
-    body: 'Room temperature and humidity sit next to outdoor temperature, rain chance and a regional PM2.5 estimate, each labelled with its source.',
-  },
-  {
-    icon: ChartLine,
-    title: 'A 60-minute temperature forecast',
-    body: 'See whether the room is likely to warm or cool over the next hour, with past forecasts plotted against what actually happened.',
-  },
-  {
-    icon: Wind,
-    title: 'Airflow and heat what-ifs',
-    body: 'Compare closed windows, open windows and air conditioning. See likely air paths through the room and where the heat comes from: sun, walls, roof or appliances.',
-  },
-  {
-    icon: Users,
-    title: 'Decide together',
-    body: 'Invite your household with roles, discuss each room in comments, and see who changed what. Everyone works from the same room models.',
-  },
-  {
-    icon: Lightbulb,
-    title: 'Guidance you can check',
-    body: 'Each suggestion shows the rule that produced it, the data behind it and what it cannot account for. No black-box advice.',
-  },
+  { icon: Box, title: 'Your room in 3D', body: 'Built from a tape measure.' },
+  { icon: CloudSun, title: 'Inside and outside', body: 'Temperature, humidity, weather and PM2.5.' },
+  { icon: ChartLine, title: '60-minute forecast', body: 'Know an hour early if it will warm up.' },
+  { icon: Wind, title: 'What-ifs', body: 'Windows open, closed or AC, compared.' },
+  { icon: Users, title: 'Decide together', body: 'Share rooms with your household.' },
+  { icon: Lightbulb, title: 'Guidance you can check', body: 'Every tip shows its rule and data.' },
 ]
 
 const STEPS = [
-  { title: 'Describe your room', body: 'Dimensions, openings and orientation. Saved in your browser as a small JSON file you can export.' },
-  { title: 'Bring in readings', body: 'An indoor sensor plus outdoor weather and air-quality data. Demo values stand in until hardware is connected.' },
-  { title: 'Check the forecast', body: 'Compare a persistence baseline with Linear Regression, Random Forest and Gradient Boosting forecasts of the temperature 60 minutes ahead.' },
-  { title: 'Weigh the considerations', body: 'Read why ventilating, shading or closing windows may or may not make sense right now, and decide for yourself.' },
+  { title: 'Measure', body: 'Size, windows and direction.' },
+  { title: 'Connect', body: 'Room sensor plus local weather.' },
+  { title: 'Forecast', body: 'Machine learning predicts the next hour.' },
+  { title: 'Decide', body: 'One clear suggestion, with the reason.' },
 ]
 
 const BENEFITS = [
-  { icon: Thermometer, title: 'Know when a room is heating up', body: 'Spot warm afternoons before they become uncomfortable evenings, especially in upper-floor and west-facing rooms.' },
-  { icon: Droplets, title: 'Make sense of humidity', body: 'Humid air makes heat feel worse. Seeing both numbers together explains why a room feels stuffy.' },
-  { icon: Wallet, title: 'Use cooling more deliberately', body: 'Choose between airing, shading, a fan or air conditioning with more context, without promises about savings.' },
-  { icon: Moon, title: 'Better-informed evenings', body: 'Decide when to open windows for the night by comparing indoor and outdoor air rather than guessing.' },
+  { icon: Thermometer, title: 'See heat coming', body: 'Before the evening gets uncomfortable.' },
+  { icon: Droplets, title: 'Read humidity', body: 'Why a room feels stuffy.' },
+  { icon: Wallet, title: 'Cool deliberately', body: 'Air, shade, fan or AC?' },
+  { icon: Moon, title: 'Open windows on time', body: 'Compare inside and outside air.' },
 ]
 
 const LIMITS = [
-  'Airflow arrows and heat estimates are illustrative, not a validated physical simulation (and not CFD). They help compare options qualitatively.',
-  'Demo mode uses synthetic readings and a labelled demo formula. Trained-model results appear only after the training pipeline has been run.',
-  'Outdoor PM2.5 is a regional estimate and does not represent the air inside your home.',
-  'It cannot tell you how many degrees opening a window will remove.',
-  'It is a household decision aid, not a tool for reducing city-wide urban heat.',
+  'Airflow arrows are illustrative, not a physics simulation.',
+  'Demo mode uses synthetic readings.',
+  'Outdoor PM2.5 is a regional estimate, not your indoor air.',
+  'It can’t say how many degrees an open window removes.',
+  'A household aid, not a fix for city-wide heat.',
 ]
 
 export default function LandingPage() {
@@ -162,13 +138,13 @@ export default function LandingPage() {
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pt-12 pb-16 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:pt-20 lg:pb-24">
         <div>
           <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-breeze-200 bg-breeze-50 px-3 py-1 text-[13px] text-breeze-700">
-            <Building2 className="size-3.5" /> For first homes in dense Indonesian cities
+            <Building2 className="size-3.5" /> For first homes in Jakarta and nearby
           </p>
           <h1 className="text-[40px] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-5xl lg:text-[56px]">
-            Understand your space. Predict your environment. Make smarter decisions.
+            Know how your room will feel in an hour.
           </h1>
           <p className="mt-5 max-w-xl text-[17px] leading-7 text-ink-soft">
-            AirCasa combines machine learning forecasting of indoor temperature 60 minutes ahead, an interactive 3D view of your room and transparent, rule-based ventilation guidance.
+            Your room in 3D, a 60-minute temperature forecast, and one clear thing to do.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to={startTo}>
@@ -182,7 +158,7 @@ export default function LandingPage() {
           </div>
           <p className="mt-6 flex items-center gap-2 text-[13px] text-ink-muted">
             <FlaskConical className="size-3.5 text-ochre-500" />
-            Prototype running on clearly labelled demo data.
+            Prototype · demo data
           </p>
         </div>
 
@@ -215,12 +191,9 @@ export default function LandingPage() {
       <section id="features" className="border-t border-line bg-surface">
         <div className="mx-auto max-w-6xl px-5 py-20">
           <div className="max-w-2xl">
-            <h2 className="text-3xl font-semibold tracking-[-0.02em]">Everything about one room, in one place</h2>
-            <p className="mt-3 text-[15px] leading-7 text-ink-soft">
-              AirCasa brings together the shape of a room, what the air is doing inside and outside, and what the next hour may look like.
-            </p>
+            <h2 className="text-3xl font-semibold tracking-[-0.02em]">One room, all in one place</h2>
           </div>
-          <div className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
               <div key={f.title} className="flex gap-4">
                 <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-breeze-100 text-breeze-700">
@@ -239,7 +212,6 @@ export default function LandingPage() {
       {/* How it works */}
       <section id="how" className="mx-auto max-w-6xl px-5 py-20">
         <h2 className="text-3xl font-semibold tracking-[-0.02em]">How it works</h2>
-        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-ink-soft">Four steps, from a tape measure to an informed decision.</p>
         <ol className="mt-12 grid gap-6 md:grid-cols-4">
           {STEPS.map((s, i) => (
             <li key={s.title} className="relative">
@@ -258,13 +230,9 @@ export default function LandingPage() {
       <section id="who" className="border-y border-line bg-breeze-50">
         <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
-            <h2 className="text-3xl font-semibold tracking-[-0.02em]">Built for first-time homeowners</h2>
-            <p className="mt-4 text-[15px] leading-7 text-ink-soft">
-              Townhouses, row houses and apartments in places like Jakarta, Bekasi and Tangerang often sit close together, with limited
-              shade and windows on only one or two sides. New owners rarely know how their rooms behave through a hot, humid day.
-            </p>
-            <p className="mt-4 text-[15px] leading-7 text-ink-soft">
-              AirCasa is meant to help build that understanding, one room at a time.
+            <h2 className="text-3xl font-semibold tracking-[-0.02em]">For first-time homeowners</h2>
+            <p className="mt-4 max-w-md text-[15px] leading-7 text-ink-soft">
+              Close-packed, hot and humid homes. AirCasa shows how each room behaves through the day.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -285,7 +253,7 @@ export default function LandingPage() {
           <div>
             <h2 className="text-3xl font-semibold tracking-[-0.02em]">What AirCasa does not do</h2>
             <p className="mt-4 text-[15px] leading-7 text-ink-soft">
-              A tool that informs decisions about health and comfort should be clear about its limits. These apply to this prototype.
+              Honest limits of this prototype.
             </p>
           </div>
           <ul className="space-y-3">
@@ -304,7 +272,7 @@ export default function LandingPage() {
         <div className="flex flex-col items-start justify-between gap-6 rounded-[28px] bg-breeze-800 px-8 py-10 text-white sm:flex-row sm:items-center sm:px-12">
           <div>
             <h2 className="text-2xl font-semibold tracking-[-0.02em]">Start with the room you sleep in</h2>
-            <p className="mt-2 max-w-lg text-[15px] leading-6 text-breeze-200">Three demo rooms are ready to explore. Edit them or add your own.</p>
+            <p className="mt-2 max-w-lg text-[15px] leading-6 text-breeze-200">Three demo rooms are ready.</p>
           </div>
           <Link to={startTo}>
             <Button size="lg" className="border-transparent bg-white text-[#1e4530] hover:bg-[#f0f5f1]">

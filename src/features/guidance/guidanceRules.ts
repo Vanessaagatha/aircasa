@@ -101,7 +101,21 @@ export function evaluateGuidance(input: GuidanceInput): GuidanceResult {
   const operableWindows = room.windows.filter((w) => w.operable)
   const srcIndoor = reading ? (reading.source === 'demo' ? 'Demo sensor' : 'Room sensor') : undefined
   const srcWeather = weather?.sourceLabel
-  const srcPred = prediction ? (prediction.isDemo ? 'Demo forecast (not a model)' : prediction.modelName) : undefined
+  const srcPred = prediction
+    ? prediction.isDemo
+      ? 'Demo forecast (not a model)'
+      : prediction.source === 'trained-model'
+        ? `${prediction.modelName} — trained ML model`
+        : prediction.modelName
+    : undefined
+  const predDelta = predOk ? prediction!.deltaC : null
+  // The forecast is an ML input to these rules; the rules themselves are not machine learning.
+  const predCaveat =
+    predOk && prediction!.source === 'trained-model'
+      ? ` The 60-minute forecast is a machine learning prediction used as one input to this rule${
+          prediction!.warnings?.length ? '; it was trained on a Belgian house and is extrapolating for these conditions, so treat it as a direction, not a measurement' : ''
+        }.`
+      : ''
 
   const dataValid = { indoor: indoorT != null, outdoor: outdoorT != null, prediction: predOk }
 
@@ -176,7 +190,7 @@ export function evaluateGuidance(input: GuidanceInput): GuidanceResult {
         rationale:
           'Warm, humid rooms make it harder for the body to shed heat, which can affect sleep and wellbeing, especially for vulnerable people.',
         supportingData: data,
-        limitations: `The ${T.warmIndoorC}°C threshold is an illustrative default, not a medical limit. Comfort depends on clothing, activity, acclimatisation and air movement. Sensor placement affects readings.`,
+        limitations: `The ${T.warmIndoorC}°C threshold is an illustrative default, not a medical limit. Comfort depends on clothing, activity, acclimatisation and air movement. Sensor placement affects readings.${predicted != null ? predCaveat : ''}`,
         ruleDescription: `Indoor or forecast temperature ≥ ${T.warmIndoorC}°C, or heat index ≥ ${T.heatIndexExtremeCautionC}°C.`,
       })
     }
@@ -224,6 +238,17 @@ export function evaluateGuidance(input: GuidanceInput): GuidanceResult {
         if (!airOk) suggestion += ' Outdoor PM2.5 is elevated, so keep airing brief.'
         if (!rainOk) suggestion += ' Rain is likely soon.'
       }
+      // Forecast context only: it does not change whether this rule fires or its priority.
+      const warming = predDelta != null && predDelta >= 0.3
+      if (warming && cooler && airOk && rainOk) detected += ` The forecast also expects the room to warm by about ${predDelta!.toFixed(1)}°C in the next hour.`
+      else if (warming && warmer) detected += ` The room is also forecast to warm by about ${predDelta!.toFixed(1)}°C in the next hour.`
+      const ventData: SupportingDatum[] = [
+        { label: 'Indoor temperature', value: fmtTemp(indoorT), source: srcIndoor },
+        { label: 'Outdoor temperature', value: fmtTemp(outdoorT), source: srcWeather },
+        { label: 'Outdoor PM2.5 (regional)', value: fmtPm(pm), source: weather?.pm25Source },
+        { label: 'Openable windows', value: `${operableWindows.length} on ${walls.length} wall(s)${cross ? ', opposite sides' : ''}` },
+      ]
+      if (predicted != null) ventData.push({ label: 'Forecast in 60 min (context)', value: `${fmtTemp(predicted)} (${fmtDelta(predDelta)})`, source: srcPred })
       recs.push({
         id: 'rec-vent',
         ruleId: 'ventilation',
@@ -234,14 +259,8 @@ export function evaluateGuidance(input: GuidanceInput): GuidanceResult {
         suggestion,
         rationale:
           'Bringing in outdoor air helps cooling only when that air is cooler than indoor air. Pollution and rain can make opening windows less desirable.',
-        supportingData: [
-          { label: 'Indoor temperature', value: fmtTemp(indoorT), source: srcIndoor },
-          { label: 'Outdoor temperature', value: fmtTemp(outdoorT), source: srcWeather },
-          { label: 'Outdoor PM2.5 (regional)', value: fmtPm(pm), source: weather?.pm25Source },
-          { label: 'Openable windows', value: `${operableWindows.length} on ${walls.length} wall(s)${cross ? ', opposite sides' : ''}` },
-        ],
-        limitations:
-          'This is a comparison of two temperatures, not an airflow simulation. Actual air exchange depends on wind, neighbouring buildings, opening sizes and door positions, and the app cannot estimate how much the room will cool.',
+        supportingData: ventData,
+        limitations: `This is a comparison of two temperatures, not an airflow simulation. Actual air exchange depends on wind, neighbouring buildings, opening sizes and door positions, and the app cannot estimate how much the room will cool.${predicted != null ? predCaveat : ''}`,
         ruleDescription: `Compares outdoor and indoor temperature; suggests airing when outdoor is ≥ ${T.ventilationCoolerByC}°C cooler, PM2.5 ≤ ${T.pm25CautionUgm3} µg/m³ and rain probability < ${T.rainProbabilityPct}%.`,
       })
     }

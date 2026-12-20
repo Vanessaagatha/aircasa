@@ -125,7 +125,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="Settings" description="Preferences for you and this household. Changes save automatically." />
+      <PageHeader title="Settings" description="Changes save automatically." />
       <div className="grid gap-6 lg:grid-cols-[230px_1fr]">
         <nav aria-label="Settings sections" className="scrollbar-thin -mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:p-0">
           {SECTIONS.map((s) => (
@@ -510,7 +510,10 @@ function DataSection() {
     setHealth({ state: 'checking' })
     try {
       const h = await checkApiHealth(url)
-      setHealth({ state: 'ok', text: `Connected. Status “${h.status}”, model ${h.modelLoaded ? `loaded (${h.modelVersion ?? 'unknown version'})` : 'not loaded'}.` })
+      // The backend reports "trained:<model>__<config>,…"; show a count instead of the raw file list.
+      const trained = h.modelVersion?.startsWith('trained:') ? h.modelVersion.slice('trained:'.length).split(',').filter(Boolean).length : null
+      const found = trained != null ? `${trained} trained model${trained === 1 ? '' : 's'} found` : `trained models found (${h.modelVersion ?? 'unknown version'})`
+      setHealth({ state: 'ok', text: `Connected. Status “${h.status}”, ${h.modelLoaded ? found : 'no trained models found — run backend/train_models.py'}.` })
     } catch (e) {
       setHealth({ state: 'error', text: (e as Error).message })
     }
@@ -524,9 +527,15 @@ function DataSection() {
             {demo ? <FlaskConical className="size-5" /> : <Server className="size-5" />}
           </span>
           <div>
-            <p className={cn('text-[15px] font-semibold', demo ? 'text-ochre-700' : 'text-mist-700')}>{demo ? 'Demo mode is on' : 'Using the FastAPI backend'}</p>
+            <p className={cn('text-[15px] font-semibold', demo ? 'text-ochre-700' : 'text-mist-700')}>
+              {!demo ? 'Using the FastAPI backend' : settings.mlBackend ? 'Demo readings, trained models' : 'Demo mode is on'}
+            </p>
             <p className={cn('text-[13px] leading-5', demo ? 'text-ochre-700/90' : 'text-mist-700/90')}>
-              {demo ? 'All readings, weather and forecasts are synthetic. Nothing is measured and no model is running.' : `Data is requested from ${settings.apiBaseUrl}.`}
+              {!demo
+                ? `Data is requested from ${settings.apiBaseUrl}.`
+                : settings.mlBackend
+                  ? `Readings and weather are synthetic. Forecasts and evaluation results come from the trained models at ${settings.apiBaseUrl}.`
+                  : 'All readings, weather and forecasts are synthetic. Nothing is measured and no model is running.'}
             </p>
           </div>
         </div>
@@ -543,6 +552,17 @@ function DataSection() {
       {!editable && <p className="flex items-center gap-2 text-xs text-ink-muted"><Lock className="size-3.5" /> Only the household owner can change data sources.</p>}
       <Section title="FastAPI connection">
         <div className="space-y-4">
+          <Toggle
+            id="ml-backend"
+            label="Use trained models from the backend"
+            description={
+              demo
+                ? 'Keeps the demo readings and weather, but forecasts with Linear Regression, Random Forest and Gradient Boosting and loads the real evaluation results from the backend below. Recommended for presentations.'
+                : 'Always on while the data source is FastAPI.'
+            }
+            checked={!demo || settings.mlBackend}
+            onChange={(v) => editable && demo && updateSettings({ mlBackend: v })}
+          />
           <Field label="Base URL" htmlFor="api-url" hint="For example http://localhost:8000. See docs/API_CONTRACT.md for the endpoints.">
             <div className="flex gap-2">
               <Input id="api-url" value={url} onChange={(e) => setUrl(e.target.value)} disabled={!editable} />
@@ -575,7 +595,8 @@ function DataSection() {
             ['Indoor temperature and humidity', demo ? 'Demo sensor generator' : 'Room sensors via API'],
             ['Outdoor weather and rain', demo ? 'Demo weather generator' : 'Weather provider via API'],
             ['PM2.5', demo ? 'Demo regional estimate' : 'Regional air-quality provider via API'],
-            ['60-minute forecast', demo ? 'Demo heuristic, not a trained model' : 'Model served by FastAPI'],
+            ['60-minute forecast (dashboard)', demo ? 'Demo heuristic, not a trained model' : 'Model served by FastAPI'],
+            ['AI Forecast & AI Model Analytics', !demo || settings.mlBackend ? 'Trained models and results from FastAPI' : 'Persistence baseline and demo formula only'],
             ['Airflow and heat', 'Simplified physics in the browser'],
             ['Guidance', 'Transparent rules in the browser'],
           ].map(([k, v]) => (

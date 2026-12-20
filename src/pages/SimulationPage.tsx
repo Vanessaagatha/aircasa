@@ -160,7 +160,7 @@ export default function SimulationPage() {
     <div>
       <PageHeader
         title="Airflow Lab"
-        description={`What-if simulation for ${room.name.toLowerCase()}: how air may move through its openings, where heat comes from, and how the room temperature could develop over the next hours.`}
+        description={`How air and heat may move through ${room.name.toLowerCase()}.`}
         actions={
           <Link to="/app/settings/simulation">
             <Button size="sm" icon={<Settings2 className="size-3.5" />}>

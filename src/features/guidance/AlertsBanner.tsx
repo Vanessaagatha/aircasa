@@ -54,8 +54,12 @@ export function AlertsBanner({ room }: { room: Room | null }) {
               {a.title} in {room.name.toLowerCase()}
             </p>
             <p className="opacity-90">{a.detectedCondition}</p>
+            {/* On phones the link sits under the text so the message keeps the full width. */}
+            <Link to="/app/guidance" className="mt-1 inline-block font-medium underline underline-offset-2 sm:hidden">
+              See guidance
+            </Link>
           </div>
-          <Link to="/app/guidance" className="shrink-0 text-[13px] font-medium underline-offset-2 hover:underline">
+          <Link to="/app/guidance" className="hidden shrink-0 text-[13px] font-medium underline-offset-2 hover:underline sm:block">
             See guidance
           </Link>
           <button onClick={() => setDismissed((d) => new Set(d).add(`${room.id}:${a.ruleId}`))} className="shrink-0 rounded-lg p-0.5 opacity-70 hover:opacity-100" aria-label="Dismiss alert">

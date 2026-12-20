@@ -55,7 +55,7 @@ const CONCEPTS: { icon: ReactNode; title: string; kind: string; body: string; to
 export default function AboutPage() {
   return (
     <div>
-      <PageHeader title="About AirCasa" description="What AirCasa is, how it works and what it cannot do." />
+      <PageHeader title="About AirCasa" description="What it is, how it works, and its limits." />
 
       <Card className="relative overflow-hidden p-6 sm:p-8">
         <div className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-breeze-100/60 blur-3xl" aria-hidden />

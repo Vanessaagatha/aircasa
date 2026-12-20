@@ -9,7 +9,7 @@ import { sleep } from '@/lib/utils'
 import { API_PATHS, apiRequest } from './apiClient'
 import { mapHistory, mapOutlook, mapReading, mapWeather, type ApiWeather } from './mappers'
 
-export type DataContext = Pick<AppSettings, 'dataMode' | 'apiBaseUrl' | 'scenario'>
+export type DataContext = Pick<AppSettings, 'dataMode' | 'apiBaseUrl' | 'scenario'> & Partial<Pick<AppSettings, 'mlBackend'>>
 
 /** Small artificial delay so demo mode exercises loading states like a real network would. */
 const DEMO_LATENCY_MS = 220
