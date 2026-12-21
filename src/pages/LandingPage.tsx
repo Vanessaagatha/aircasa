@@ -6,20 +6,49 @@ import { useAuth } from '@/context/AuthContext'
 import { LazyRoomViewer } from '@/features/rooms/LazyRoomViewer'
 import { RoomPreview } from '@/features/rooms/RoomPreview'
 import { AirflowField } from '@/features/landing/AirflowField'
-import { THERMAL } from '@/features/landing/thermal'
+import { THERMAL, THERMAL_RAMP_CSS as RAMP_CSS } from '@/lib/thermal'
+import { Hud, ThermalScale } from '@/components/Thermal'
+import { useGlide } from '@/lib/useGlide'
 import { demoRooms } from '@/data/demoRooms'
 import { cn } from '@/lib/utils'
 
 /**
  * Landing page, always dark: "air made visible". A live airflow field, the 3D room floating in it,
  * and a thermal colour ramp (cool → hot) used as the one accent throughout.
+ * Interactive: the air swirls around the pointer, and the "try it" control changes the forecast, the scale and the air.
  */
 
 // the hero shows a furnished bedroom; only ceiling-mounted appliances are drawn so they do not collide with furniture
 const heroRoom = { ...demoRooms[0], appliances: (demoRooms[0].appliances ?? []).filter((a) => a.type === 'ceiling-fan' || a.type === 'lighting') }
 
-const RAMP_CSS = `linear-gradient(90deg, ${THERMAL.join(', ')})`
 const BG = '#0e1411'
+
+/** Illustrative outcomes for the hero's "try it" control (not model output). */
+type Mode = 'closed' | 'open' | 'ac'
+const MODES: Record<Mode, { label: string; next: number; warmth: number; speed: number; note: string }> = {
+  closed: { label: 'Keep closed', next: 30.1, warmth: 0.75, speed: 0.8, note: 'Heat builds up through the afternoon.' },
+  open: { label: 'Open windows', next: 28.9, warmth: 0.42, speed: 1.7, note: 'Outside is cooler, so fresh air brings it down.' },
+  ac: { label: 'Turn on AC', next: 26.2, warmth: 0.08, speed: 0.55, note: 'Coolest, but uses the most electricity.' },
+}
+const MODE_KEYS = Object.keys(MODES) as Mode[]
+
+function ModeSwitch({ mode, onChange, className }: { mode: Mode; onChange: (m: Mode) => void; className?: string }) {
+  return (
+    <div role="radiogroup" aria-label="Try a what-if" className={cn('inline-flex rounded-full bg-white/[0.06] p-1 text-[13px] ring-1 ring-white/10 backdrop-blur', className)}>
+      {MODE_KEYS.map((k) => (
+        <button
+          key={k}
+          role="radio"
+          aria-checked={mode === k}
+          onClick={() => onChange(k)}
+          className={cn('rounded-full px-3.5 py-1.5 transition-colors', mode === k ? 'bg-white font-medium text-[#0e1411]' : 'text-white/65 hover:text-white')}
+        >
+          {MODES[k].label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 const NAV = [
   { href: '#features', label: 'Features' },
@@ -63,6 +92,9 @@ function GhostButton({ children }: { children: ReactNode }) {
 
 export default function LandingPage() {
   const [menu, setMenu] = useState(false)
+  const [mode, setMode] = useState<Mode>('closed')
+  const m = MODES[mode]
+  const next = useGlide(m.next)
   const { user } = useAuth()
   const startTo = user ? '/app' : '/register'
 
@@ -124,7 +156,7 @@ export default function LandingPage() {
 
       {/* Hero */}
       <section className="relative isolate overflow-hidden">
-        <AirflowField className="absolute inset-0 -z-20 size-full" bg={BG} />
+        <AirflowField className="absolute inset-0 -z-20 size-full" bg={BG} warmth={m.warmth} speed={m.speed} interactive />
         {/* keep the text side calm, let the air glow around the room */}
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(14,20,17,0.85)_0%,rgba(14,20,17,0.4)_50%,rgba(14,20,17,0.85)_100%)] lg:bg-[linear-gradient(90deg,rgba(14,20,17,0.9)_0%,rgba(14,20,17,0.45)_40%,transparent_65%,rgba(14,20,17,0.3)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-b from-transparent to-[#0e1411]" />
@@ -154,10 +186,16 @@ export default function LandingPage() {
             <div className="absolute inset-[12%] -z-10 rounded-full bg-[radial-gradient(circle,rgba(90,209,230,0.22),rgba(246,182,73,0.10)_55%,transparent_72%)] blur-2xl" aria-hidden />
             <div className="relative aspect-square">
               <LazyRoomViewer room={heroRoom} furnished autoRotate toolbar={false} defaultLabels={false} showCompass={false} showAppliances transparent forceTheme="dark" />
+              <Hud className="pointer-events-none absolute top-[6%] left-0" label="Indoor now" value="29.4" tone={THERMAL[1]} />
+              <Hud className="pointer-events-none absolute right-0 bottom-[6%]" label="In 60 minutes" value={next.toFixed(1)} tone={next < 27.5 ? THERMAL[0] : next < 29.5 ? THERMAL[1] : THERMAL[2]} />
             </div>
-            <Hud className="top-[6%] left-0" label="Indoor now" value="29.4" tone={THERMAL[1]} />
-            <Hud className="right-0 bottom-[16%]" label="In 60 minutes" value="30.1" tone={THERMAL[2]} />
-            <ThermalScale now={29.4} next={30.1} />
+            <ThermalScale now={29.4} next={next} caption="Illustrative values" className="mx-auto mt-2 w-[86%]" />
+            <div className="mt-6 flex flex-col items-center gap-2 text-center">
+              <ModeSwitch mode={mode} onChange={setMode} />
+              <p className="text-[13px] text-white/55" aria-live="polite">
+                {m.note}
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -204,13 +242,12 @@ export default function LandingPage() {
               <Mini label="Humidity" value="68%" color={THERMAL[1]} />
             </div>
           </Feature>
-          <Feature icon={Wind} title="What-ifs" body="Compare windows open, closed or AC on.">
-            <div className="inline-flex rounded-full bg-white/[0.06] p-1 text-[13px] ring-1 ring-white/10">
-              {['Closed', 'Open', 'AC'].map((o, i) => (
-                <span key={o} className={cn('rounded-full px-3.5 py-1.5', i === 1 ? 'bg-white font-medium text-[#0e1411]' : 'text-white/60')}>
-                  {o}
-                </span>
-              ))}
+          <Feature icon={Wind} title="What-ifs" body="Compare windows open, closed or AC on. Try it.">
+            <div className="flex w-full flex-col items-start gap-3">
+              <ModeSwitch mode={mode} onChange={setMode} />
+              <p className="tabular text-[13px] text-white/55">
+                In 60 minutes: <span className="text-[17px] font-semibold text-white">{next.toFixed(1)} °C</span>
+              </p>
             </div>
           </Feature>
           <Feature icon={Lightbulb} title="Guidance you can check" body="Every suggestion shows the rule that produced it.">
@@ -285,7 +322,7 @@ export default function LandingPage() {
       {/* CTA */}
       <section className="px-5 pb-24">
         <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[32px] border border-white/10 px-8 py-20 text-center sm:py-28">
-          <AirflowField className="absolute inset-0 -z-20 size-full" bg={BG} density={0.7} />
+          <AirflowField className="absolute inset-0 -z-20 size-full" bg={BG} density={0.7} interactive />
           <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_55%_65%_at_50%_50%,rgba(14,20,17,0.88),rgba(14,20,17,0.3)_80%)]" aria-hidden />
           <h2 className="mx-auto max-w-2xl text-[34px] leading-[1.05] font-semibold tracking-[-0.035em] text-white sm:text-[52px]">Start with the room you sleep in.</h2>
           <p className="mt-4 text-[17px] text-white/60">Three demo rooms are ready to explore.</p>
@@ -305,40 +342,6 @@ export default function LandingPage() {
   )
 }
 
-/** Floating readout next to the 3D room (illustrative values). */
-function Hud({ label, value, tone, className }: { label: string; value: string; tone: string; className?: string }) {
-  return (
-    <div className={cn('absolute rounded-2xl border border-white/12 bg-[#0e1411]/70 px-4 py-3 backdrop-blur-md', className)}>
-      <p className="flex items-center gap-1.5 text-[11px] text-white/55">
-        <span className="size-1.5 rounded-full" style={{ background: tone }} />
-        {label}
-      </p>
-      <p className="tabular mt-0.5 text-[26px] leading-none font-semibold tracking-[-0.02em] text-white">
-        {value}
-        <span className="text-[15px] text-white/50">°C</span>
-      </p>
-    </div>
-  )
-}
-
-/** Where "now" and "in 60 minutes" sit on a 24–34 °C thermal scale. */
-function ThermalScale({ now, next, min = 24, max = 34 }: { now: number; next: number; min?: number; max?: number }) {
-  const pos = (v: number) => `${((v - min) / (max - min)) * 100}%`
-  return (
-    <div className="mx-auto mt-2 w-[86%]">
-      <div className="relative h-1.5 rounded-full" style={{ background: RAMP_CSS }}>
-        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0e1411] bg-white" style={{ left: pos(now) }} title="Now" />
-        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#0e1411]" style={{ left: pos(next) }} title="In 60 minutes" />
-      </div>
-      <div className="tabular mt-2 flex justify-between text-[11px] text-white/40">
-        <span>{min} °C</span>
-        <span>Illustrative values</span>
-        <span>{max} °C</span>
-      </div>
-    </div>
-  )
-}
-
 function Fact({ value, label }: { value: string; label: string }) {
   return (
     <div>
@@ -350,7 +353,18 @@ function Fact({ value, label }: { value: string; label: string }) {
 
 function Feature({ icon: Icon, title, body, children }: { icon: ComponentType<{ className?: string }>; title: string; body: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-6 bg-[#121a16] p-7">
+    <div
+      className="flex flex-col gap-6 bg-[#121a16] p-7"
+      style={{ backgroundImage: 'radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), rgba(90,209,230,0.09), transparent 65%)' }}
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
+        e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
+      }}
+      onPointerLeave={(e) => {
+        e.currentTarget.style.setProperty('--mx', '-400px')
+      }}
+    >
       <div className="flex min-h-20 items-center">{children}</div>
       <div>
         <h3 className="flex items-center gap-2 text-[17px] font-semibold text-white">

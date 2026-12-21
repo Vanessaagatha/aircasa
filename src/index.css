@@ -81,58 +81,69 @@
   }
 }
 
-/* Dark theme: same token names, re-stepped for a dark surface. */
-/* `.dark` on an element (the landing page) gives that subtree the dark tokens too */
+/*
+ * Dark theme ("visible air"): the same deep green-black as the landing page, with the thermal ramp
+ * (cyan → mint → amber → coral) as accents: mist = cool cyan, breeze = mint, ochre = amber, clay = coral.
+ * `.dark` on an element (the landing page) gives that subtree the dark tokens too.
+ */
 :root.dark,
 .dark {
   --color-canvas: #0e1411;
-  --color-surface: #151d18;
-  --color-ink: #e6ede8;
-  --color-ink-soft: #b5c2b9;
-  --color-ink-muted: #84928a;
-  --color-line: #233029;
-  --color-line-strong: #304037;
+  --color-surface: #131b17;
+  --color-ink: #eef3f0;
+  --color-ink-soft: #b4c0b9;
+  --color-ink-muted: #808d86;
+  --color-line: #232d28;
+  --color-line-strong: #303c36;
 
-  --color-breeze-50: #12211a;
-  --color-breeze-100: #172b21;
-  --color-breeze-200: #1f3d2d;
-  --color-breeze-300: #2c5940;
-  --color-breeze-400: #3f7d59;
-  --color-breeze-500: #5ea67a;
-  --color-breeze-600: #7fc098;
-  --color-breeze-700: #a6d8b8;
-  --color-breeze-800: #2f7a4e;
-  --color-breeze-900: #3a8c5c;
+  --color-breeze-50: #14201a;
+  --color-breeze-100: #182a21;
+  --color-breeze-200: #1f3a2c;
+  --color-breeze-300: #2d5a42;
+  --color-breeze-400: #4f9a72;
+  --color-breeze-500: #62c08c;
+  --color-breeze-600: #7fd6a4;
+  --color-breeze-700: #a9e6c2;
+  --color-breeze-800: #2f7a52;
+  --color-breeze-900: #3a8c60;
 
-  --color-linen-50: #1a1d16;
-  --color-linen-100: #242a1f;
-  --color-linen-300: #4c5840;
-  --color-linen-500: #a5b394;
+  --color-linen-50: #151c18;
+  --color-linen-100: #1d2621;
+  --color-linen-300: #3f4b44;
+  --color-linen-500: #a2b1a8;
 
-  --color-mist-50: #0f2220;
-  --color-mist-100: #13302c;
-  --color-mist-200: #1c4741;
-  --color-mist-400: #4fb3a2;
-  --color-mist-500: #62c4b3;
-  --color-mist-700: #9fe0d4;
+  --color-mist-50: #0f1f23;
+  --color-mist-100: #12303a;
+  --color-mist-200: #1b4a57;
+  --color-mist-400: #47bcd2;
+  --color-mist-500: #5ad1e6;
+  --color-mist-700: #a5e9f4;
 
-  --color-ochre-50: #251d10;
-  --color-ochre-100: #3a2c14;
-  --color-ochre-300: #7d6026;
-  --color-ochre-500: #d9a84e;
-  --color-ochre-700: #ecc77d;
+  --color-ochre-50: #241c0e;
+  --color-ochre-100: #3a2c12;
+  --color-ochre-300: #8a6a28;
+  --color-ochre-500: #f6b649;
+  --color-ochre-700: #f9cd7a;
 
-  --color-forecast-500: #a68be0;
-  --color-forecast-700: #bfa8f0;
-  --color-forecast-50: #211a33;
+  --color-forecast-500: #b39af0;
+  --color-forecast-700: #cbb9f7;
+  --color-forecast-50: #1f1a33;
 
-  --color-clay-50: #2b1611;
-  --color-clay-100: #4a241b;
-  --color-clay-500: #e07a62;
-  --color-clay-700: #f2a895;
+  --color-clay-50: #2a1511;
+  --color-clay-100: #4a231a;
+  --color-clay-500: #f07a5f;
+  --color-clay-700: #f6a28e;
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px -6px rgb(0 0 0 / 0.4);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 16px 40px -12px rgb(0 0 0 / 0.6);
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.015), 0 10px 30px -16px rgb(0 0 0 / 0.7);
+  --shadow-lift: 0 0 0 1px rgb(255 255 255 / 0.03), 0 24px 60px -20px rgb(0 0 0 / 0.8);
+}
+
+/* a faint cool/warm glow at the top of every dark page, as if lit by the air */
+:root.dark body {
+  background-image:
+    radial-gradient(900px 520px at 90% -12%, rgb(90 209 230 / 0.07), transparent 60%),
+    radial-gradient(700px 420px at 10% -10%, rgb(246 182 73 / 0.035), transparent 60%);
+  background-attachment: fixed;
 }
 
 /* Compact layout tightens spacing slightly */

@@ -29,14 +29,16 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 className={({ isActive }) =>
                   cn(
                     'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors',
-                    isActive ? 'bg-breeze-100 font-medium text-breeze-700' : 'text-ink-soft hover:bg-breeze-50 hover:text-ink',
+                    isActive
+                      ? 'bg-breeze-100 font-medium text-breeze-700 dark:bg-white/[0.06] dark:text-ink'
+                      : 'text-ink-soft hover:bg-breeze-50 hover:text-ink dark:hover:bg-white/[0.04]',
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    {isActive && <span className="absolute top-2 bottom-2 -left-4 w-1 rounded-r-full bg-breeze-500" aria-hidden />}
-                    <item.icon className={cn('size-[18px]', isActive ? 'text-breeze-600' : 'text-ink-muted group-hover:text-ink-soft')} />
+                    {isActive && <span className="absolute top-2 bottom-2 -left-4 w-1 rounded-r-full bg-breeze-500 dark:bg-[linear-gradient(180deg,#5ad1e6,#7fd6a4)] dark:shadow-[0_0_12px_rgba(90,209,230,0.6)]" aria-hidden />}
+                    <item.icon className={cn('size-[18px]', isActive ? 'text-breeze-600 dark:text-mist-500' : 'text-ink-muted group-hover:text-ink-soft')} />
                     {item.label}
                   </>
                 )}
@@ -229,7 +231,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen lg:pl-64">
-      <aside className="scrollbar-thin fixed inset-y-0 left-0 hidden w-64 flex-col overflow-y-auto border-r border-line bg-surface px-4 py-5 lg:flex">
+      <aside className="scrollbar-thin fixed inset-y-0 left-0 hidden w-64 flex-col overflow-y-auto border-r border-line bg-surface px-4 py-5 lg:flex dark:bg-[#0b100e]/85 dark:backdrop-blur-xl">
         <Link to="/app" className="mb-7 px-2">
           <Logo tagline />
         </Link>
@@ -253,7 +255,7 @@ export function AppShell() {
         </div>
       )}
 
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur dark:bg-canvas/60 dark:backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
           <button className="-ml-1 rounded-lg p-2 text-ink-soft hover:bg-breeze-50 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu className="size-5" />

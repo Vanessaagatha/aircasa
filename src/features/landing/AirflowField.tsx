@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
-import { THERMAL } from './thermal'
+import { THERMAL } from '@/lib/thermal'
 
 /**
- * Landing background: air made visible. Particles drift through a smooth flow field and leave short trails,
- * coloured on a thermal ramp from cool (left) to warm (right), the way a room heats from its sunny side.
+ * Air made visible. Particles drift through a smooth flow field and leave short trails, coloured on a thermal ramp
+ * (cool → hot). `warmth` shifts the whole field cooler or warmer and `speed` makes the breeze stronger; both ease
+ * towards new values so changes glide. With `interactive`, the pointer stirs the air around it.
  * Decorative only, not a simulation. Pauses off-screen and in hidden tabs; draws one still frame for reduced motion.
  */
-
 
 function hexToRgb(h: string): [number, number, number] {
   const n = parseInt(h.slice(1), 16)
@@ -35,8 +35,30 @@ interface P {
   life: number
 }
 
-export function AirflowField({ className, density = 1, bg = '#0e1411' }: { className?: string; density?: number; bg?: string }) {
+export interface AirflowFieldProps {
+  className?: string
+  density?: number
+  /** canvas colour the trails fade into */
+  bg?: string
+  /** 0 = cool air everywhere, 1 = hot; default 0.5 spans the whole ramp left to right */
+  warmth?: number
+  /** breeze strength multiplier */
+  speed?: number
+  /** stir the air around the pointer */
+  interactive?: boolean
+  /** trail opacity */
+  alpha?: number
+}
+
+const POINTER_R = 150
+
+export function AirflowField({ className, density = 1, bg = '#0e1411', warmth = 0.5, speed = 1, interactive = false, alpha = 0.8 }: AirflowFieldProps) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const target = useRef({ warmth, speed })
+
+  useEffect(() => {
+    target.current = { warmth, speed }
+  }, [warmth, speed])
 
   useEffect(() => {
     const canvas = ref.current
@@ -51,6 +73,8 @@ export function AirflowField({ className, density = 1, bg = '#0e1411' }: { class
     let parts: P[] = []
     let raf = 0
     let visible = true
+    const cur = { ...target.current }
+    const pointer = { x: 0, y: 0, on: false }
 
     const spawn = (): P => ({ x: Math.random() * w, y: Math.random() * h, life: 60 + Math.random() * 180 })
 
@@ -69,14 +93,33 @@ export function AirflowField({ className, density = 1, bg = '#0e1411' }: { class
     }
 
     const step = (t: number, fade: number) => {
+      // ease towards the requested warmth and speed
+      cur.warmth += (target.current.warmth - cur.warmth) * 0.03
+      cur.speed += (target.current.speed - cur.speed) * 0.03
+      const shift = cur.warmth - 0.25
+      const v = 2.2 * cur.speed
+
       ctx.fillStyle = `rgba(${br},${bgG},${bb},${fade})`
       ctx.fillRect(0, 0, w, h)
       ctx.lineWidth = 1.4
       for (const p of parts) {
         const a = angleAt(p.x, p.y, t)
-        const nx = p.x + Math.cos(a) * 2.2
-        const ny = p.y + Math.sin(a) * 2.2
-        ctx.strokeStyle = `rgba(${rampAt(p.x / w)},0.8)`
+        let dx = Math.cos(a) * v
+        let dy = Math.sin(a) * v
+        if (pointer.on) {
+          const ox = p.x - pointer.x
+          const oy = p.y - pointer.y
+          const d = Math.hypot(ox, oy)
+          if (d < POINTER_R && d > 0.5) {
+            const k = 1 - d / POINTER_R
+            // swirl around the pointer and push slightly outwards
+            dx += ((-oy / d) * 4 + (ox / d) * 1.5) * k
+            dy += ((ox / d) * 4 + (oy / d) * 1.5) * k
+          }
+        }
+        const nx = p.x + dx
+        const ny = p.y + dy
+        ctx.strokeStyle = `rgba(${rampAt((p.x / w) * 0.5 + shift)},${alpha})`
         ctx.beginPath()
         ctx.moveTo(p.x, p.y)
         ctx.lineTo(nx, ny)
@@ -96,6 +139,8 @@ export function AirflowField({ className, density = 1, bg = '#0e1411' }: { class
       cancelAnimationFrame(raf)
       if (reduce) {
         // one still frame of streamlines
+        cur.warmth = target.current.warmth
+        cur.speed = target.current.speed
         for (let i = 0; i < 140; i++) step(0, 0.02)
         return
       }
@@ -117,13 +162,28 @@ export function AirflowField({ className, density = 1, bg = '#0e1411' }: { class
     io.observe(canvas)
     const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : start())
     document.addEventListener('visibilitychange', onVis)
+
+    // the canvas ignores pointer events (content sits on top), so follow the pointer on the window
+    const onMove = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect()
+      pointer.x = e.clientX - r.left
+      pointer.y = e.clientY - r.top
+      pointer.on = pointer.x >= 0 && pointer.y >= 0 && pointer.x <= r.width && pointer.y <= r.height
+    }
+    const onLeave = () => (pointer.on = false)
+    if (interactive && !reduce) {
+      window.addEventListener('pointermove', onMove, { passive: true })
+      document.addEventListener('pointerleave', onLeave)
+    }
     return () => {
       cancelAnimationFrame(raf)
       ro.disconnect()
       io.disconnect()
       document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerleave', onLeave)
     }
-  }, [density, bg])
+  }, [density, bg, interactive, alpha])
 
   return <canvas ref={ref} className={cn('pointer-events-none block', className)} aria-hidden />
 }

@@ -18,13 +18,13 @@ export const SERIES = {
   pm25: '#5d6b7a',
 } as const
 
-/** Dark-surface series, re-stepped and validated against #161e1a. */
+/** Dark-surface series: brighter steps of the same five hues, for the #131b17 surface. */
 export const SERIES_DARK = {
-  indoor: '#4fa34b',
-  humidity: '#3f8fd2',
-  outdoor: '#d2713a',
-  forecast: '#9a7ed6',
-  pm25: '#8996a3',
+  indoor: '#6fcf97',
+  humidity: '#5aa9e6',
+  outdoor: '#f0905f',
+  forecast: '#b39af0',
+  pm25: '#93a0ad',
 } as const
 
 export const GRID = '#ebeae3'
@@ -56,12 +56,12 @@ const LIGHT_THEME: ChartTheme = {
 
 const DARK_THEME: ChartTheme = {
   series: SERIES_DARK,
-  grid: '#233029',
-  tick: '#84928a',
-  cursor: '#344339',
-  refLine: '#41524a',
-  refLabel: '#84928a',
-  dotRing: '#151d18',
+  grid: '#232d28',
+  tick: '#808d86',
+  cursor: '#34413a',
+  refLine: '#43514a',
+  refLabel: '#808d86',
+  dotRing: '#131b17',
   brushStroke: '#2c5940',
   brushFill: '#12211a',
 }

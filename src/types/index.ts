@@ -370,6 +370,8 @@ export interface RegionSettings {
 }
 
 export interface AppSettings {
+  /** bumped when a new look should be applied once to saved settings (2 = dark "visible air" theme) */
+  uiVersion?: number
   dataMode: DataMode
   apiBaseUrl: string
   /** In demo mode, still use the trained models and results served by the FastAPI backend at apiBaseUrl. */
