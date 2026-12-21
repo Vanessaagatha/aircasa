@@ -115,6 +115,55 @@ export function SourceTag({ label, demo }: { label: string; demo?: boolean }) {
   )
 }
 
+// ----------------------------------------------------------------- Notice
+
+type NoticeTone = 'info' | 'ok' | 'caution' | 'neutral'
+const NOTICE_TONE: Record<NoticeTone, { box: string; icon: string }> = {
+  info: { box: 'border-mist-200 bg-mist-50', icon: 'text-mist-700' },
+  ok: { box: 'border-breeze-200 bg-breeze-50', icon: 'text-breeze-700' },
+  caution: { box: 'border-ochre-300/60 bg-ochre-50', icon: 'text-ochre-700' },
+  neutral: { box: 'border-dashed border-line-strong bg-surface', icon: 'text-ink-muted' },
+}
+
+/** A one-line page note: what it is in a few words, with the long explanation one click away. */
+export function Notice({
+  tone = 'info',
+  icon,
+  title,
+  children,
+  details,
+  className,
+}: {
+  tone?: NoticeTone
+  icon?: ReactNode
+  title: ReactNode
+  children?: ReactNode
+  details?: ReactNode
+  className?: string
+}) {
+  const t = NOTICE_TONE[tone]
+  return (
+    <div role="note" className={cn('mb-6 flex gap-3 rounded-2xl border px-4 py-3 text-[13px] leading-5', t.box, className)}>
+      {icon && <span className={cn('mt-0.5 shrink-0 [&>svg]:size-4', t.icon)}>{icon}</span>}
+      <div className="min-w-0 flex-1">
+        <p>
+          <span className="font-semibold text-ink">{title}</span>
+          {children && <span className="text-ink-soft"> {children}</span>}
+        </p>
+        {details && (
+          <details className="group mt-1">
+            <summary className="w-fit cursor-pointer list-none text-[12px] font-medium text-ink-muted underline decoration-line-strong underline-offset-2 select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">More about this</span>
+              <span className="hidden group-open:inline">Show less</span>
+            </summary>
+            <p className="mt-1.5 max-w-3xl text-[12px] leading-5 text-ink-muted">{details}</p>
+          </details>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function DemoLabel({ children = 'Demo data', className }: { children?: ReactNode; className?: string }) {
   return (
     <Badge tone="ochre" icon={<FlaskConical className="size-3" aria-hidden />} className={className}>

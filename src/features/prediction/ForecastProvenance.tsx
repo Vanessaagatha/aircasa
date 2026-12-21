@@ -29,7 +29,7 @@ export function ForecastProvenance({ p, compact = false }: { p: Prediction; comp
       <p className="flex gap-1.5 text-[11px] leading-4 text-ochre-700">
         <FlaskConical className="mt-px size-3 shrink-0" />
         <span>
-          DEMO FORMULA — NOT A MACHINE LEARNING PREDICTION. Turn on “Use trained models from the backend” in Settings → Data sources to use the trained model.
+          Demo formula, not machine learning. To use the trained model, turn on “Use trained models from the backend” in Settings → Data sources.
         </span>
       </p>
     )

@@ -33,7 +33,7 @@ export interface NavGroup {
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'AirCasa',
+    label: 'Main',
     items: [
       { to: '/app', label: 'Overview', icon: LayoutDashboard, description: 'Current conditions, forecast and top recommendation' },
       { to: '/app/rooms', label: 'My Room', icon: Box, description: 'Interactive 3D room with environmental markers' },
@@ -63,3 +63,15 @@ export const NAV_GROUPS: NavGroup[] = [
 ]
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
+
+/** Profile and Settings live in the account menu, so the sidebar shows only the pages. */
+export const SIDEBAR_GROUPS: NavGroup[] = NAV_GROUPS.filter((g) => g.label !== 'Account')
+
+/** Bottom bar on phones: the five pages people use most. */
+export const TAB_ITEMS: { to: string; label: string }[] = [
+  { to: '/app', label: 'Overview' },
+  { to: '/app/rooms', label: 'Room' },
+  { to: '/app/prediction', label: 'Forecast' },
+  { to: '/app/guidance', label: 'Advice' },
+  { to: '/app/what-if', label: 'What-if' },
+]

@@ -5,7 +5,7 @@ import { Logo } from '@/components/Logo'
 import { Avatar } from '@/components/Avatar'
 import { Skeleton } from '@/components/ui'
 import { ThemeSwitch, ThemeToggle } from '@/components/ThemeToggle'
-import { NAV_GROUPS, NAV_ITEMS } from './navigation'
+import { NAV_ITEMS, SIDEBAR_GROUPS, TAB_ITEMS } from './navigation'
 import { useSettings } from '@/context/SettingsContext'
 import { useRooms } from '@/context/RoomsContext'
 import { useAuth } from '@/context/AuthContext'
@@ -16,7 +16,7 @@ import { scenarioLabel } from '@/data/scenarios'
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="space-y-5">
-      {NAV_GROUPS.map((g) => (
+      {SIDEBAR_GROUPS.map((g) => (
         <div key={g.label}>
           <p className="mb-1.5 px-3 text-[11px] font-medium text-ink-muted">{g.label}</p>
           <div className="space-y-0.5">
@@ -76,12 +76,12 @@ function RoomSwitcher() {
   const { rooms, selectedRoomId, selectRoom } = useRooms()
   if (!rooms.length) return null
   return (
-    <label className="hidden items-center gap-2 text-[13px] text-ink-muted sm:flex">
+    <label className="flex items-center gap-2 text-[13px] text-ink-muted">
       <span className="hidden md:inline">Room</span>
       <select
         value={selectedRoomId ?? ''}
         onChange={(e) => selectRoom(e.target.value)}
-        className="h-9 max-w-[180px] rounded-xl border border-line bg-surface px-3 text-[13px] font-medium text-ink focus:border-breeze-500 focus:outline-none"
+        className="h-9 max-w-[128px] rounded-xl border border-line bg-surface px-2.5 text-[13px] font-medium text-ink focus:border-breeze-500 focus:outline-none sm:max-w-[180px] sm:px-3"
         aria-label="Selected room"
       >
         {rooms.map((r) => (
@@ -195,6 +195,41 @@ function AccountMenu() {
   )
 }
 
+/** Phones: the five main pages one tap away; everything else stays in the menu. */
+function TabBar() {
+  return (
+    <nav
+      aria-label="Quick"
+      className="fixed inset-x-3 bottom-3 z-30 flex rounded-2xl border border-line bg-surface/90 p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lift backdrop-blur-xl lg:hidden dark:bg-[#0b100e]/85"
+    >
+      {TAB_ITEMS.map((t) => {
+        const item = NAV_ITEMS.find((n) => n.to === t.to)
+        if (!item) return null
+        return (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            end={t.to === '/app'}
+            className={({ isActive }) =>
+              cn(
+                'flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10.5px] font-medium transition-colors',
+                isActive ? 'bg-breeze-100 text-breeze-700 dark:bg-white/[0.07] dark:text-ink' : 'text-ink-muted hover:text-ink',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <item.icon className={cn('size-5', isActive && 'text-breeze-600 dark:text-mist-500')} />
+                {t.label}
+              </>
+            )}
+          </NavLink>
+        )
+      })}
+    </nav>
+  )
+}
+
 /** Shown inside the page area while a lazily loaded page downloads, so the sidebar and header stay in place. */
 function PageFallback() {
   return (
@@ -261,23 +296,30 @@ export function AppShell() {
             <Menu className="size-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-ink">{current?.label ?? 'AirCasa'}</p>
+            {/* phones: the page name (the page title has scrolled away); large screens: the home, since each page shows its own title */}
+            <p className="truncate text-sm font-medium text-ink lg:hidden">{current?.label ?? 'AirCasa'}</p>
+            <p className="hidden truncate text-sm font-medium text-ink lg:block">{household.name}</p>
             <p className="hidden truncate text-xs text-ink-muted sm:block">
-              {household.name}, {settings.home.district}, {settings.home.city}
+              <span className="lg:hidden">{household.name}, </span>
+              {settings.home.district}, {settings.home.city}
             </p>
           </div>
           <PresenceStack />
           <RoomSwitcher />
-          <ThemeToggle />
+          <span className="hidden sm:block">
+            <ThemeToggle />
+          </span>
           <AccountMenu />
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 sm:px-6 sm:pt-8 lg:px-8 lg:pb-8">
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>
       </main>
+
+      <TabBar />
     </div>
   )
 }

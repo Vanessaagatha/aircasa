@@ -13,7 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 import { Check, CircleDashed, Clock, Info, TriangleAlert } from 'lucide-react'
-import { Badge, Card, CardHeader, ErrorState, PageHeader, Segmented, Skeleton } from '@/components/ui'
+import { Badge, Card, CardHeader, ErrorState, Notice, PageHeader, Segmented, Skeleton } from '@/components/ui'
 import { ChartTooltip, SeriesLegend, axisPropsFor, useChartTheme } from '@/components/charts/chartTheme'
 import { EDA_SUMMARY as EDA } from '@/data/edaSummary'
 import { COLUMN_LABEL, CONFIG_COLUMNS, CONFIG_IDS, CONFIG_LETTER, FEATURE_CONFIGS, MODELS, MODEL_BY_ID, type FeatureConfigId, type ModelId } from '@/features/ml/models'
@@ -50,7 +50,7 @@ function Stat({ label, value, note }: { label: string; value: ReactNode; note?: 
   return (
     <div className="rounded-2xl border border-line bg-surface p-4">
       <p className="text-xs text-ink-muted">{label}</p>
-      <p className="tabular mt-1 text-[22px] leading-tight font-semibold tracking-[-0.02em] text-ink">{value}</p>
+      <p className="tabular mt-1 text-[19px] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[22px]">{value}</p>
       {note && <p className="mt-1 text-[11px] leading-4 text-ink-muted">{note}</p>}
     </div>
   )
@@ -92,25 +92,24 @@ export default function AnalyticsPage() {
         }
       />
 
-      <div
-        role="note"
-        className={cn(
-          'mb-6 flex flex-col gap-2 rounded-2xl border px-5 py-4 sm:flex-row sm:items-center sm:gap-4',
-          genuine ? 'border-breeze-200 bg-breeze-50' : 'border-line-strong border-dashed bg-surface',
-        )}
-      >
-        <span className={cn('inline-flex shrink-0 items-center gap-2 text-[13px] font-bold tracking-wide', genuine ? 'text-breeze-700' : 'text-ink-soft')}>
-          {genuine ? <Check className="size-4" /> : <CircleDashed className="size-4" />}
-          {genuine ? 'EXPERIMENT RESULTS LOADED' : 'MODEL RESULTS: PLACEHOLDERS'}
-        </span>
-        <span className="text-[13px] leading-5 text-ink-soft">
-          {genuine
-            ? `Model metrics come from the backend results file generated ${new Date(r.generatedAt).toLocaleString('en-GB')}. Dataset statistics below are computed from the CSV.`
-            : settings.dataMode === 'demo'
-              ? 'Dataset statistics and EDA below are genuine (computed from the CSV). Model metrics, predictions and importance appear only after you run backend/train_models.py, start the backend and turn on “Use trained models from the backend” in Settings → Data sources.'
-              : 'The backend is connected but has no results yet. Run backend/train_models.py, then reload this page.'}
-        </span>
-      </div>
+      {genuine ? (
+        <Notice tone="ok" icon={<Check />} title="Experiment results loaded." details="Dataset statistics below are computed from the CSV.">
+          From the backend results file, {new Date(r.generatedAt).toLocaleString('en-GB')}.
+        </Notice>
+      ) : (
+        <Notice
+          tone="neutral"
+          icon={<CircleDashed />}
+          title="Model results not loaded."
+          details={
+            settings.dataMode === 'demo'
+              ? 'Model metrics, predictions and importance appear after you run backend/train_models.py, start the backend and turn on “Use trained models from the backend” in Settings → Data sources.'
+              : 'The backend is connected but has no results yet. Run backend/train_models.py, then reload this page.'
+          }
+        >
+          The dataset statistics below are real.
+        </Notice>
+      )}
 
       <nav aria-label="Sections" className="scrollbar-thin -mx-1 mb-2 flex gap-1 overflow-x-auto px-1 pb-2">
         {NAV.map(([id, label]) => (
@@ -164,12 +163,12 @@ function DatasetSection() {
     >
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Observations" value={EDA.rows.toLocaleString()} note={`${EDA.columns} variables`} />
-        <Stat label="Period" value={`${EDA.start.slice(0, 10)}`} note={`to ${EDA.end.slice(0, 10)}`} />
+        <Stat label="Period" value="Jan–May 2016" note={`${EDA.start.slice(0, 10)} to ${EDA.end.slice(0, 10)}`} />
         <Stat label="Sampling interval" value={`${EDA.intervalMinutes} min`} note="Regular, no gaps" />
         <Stat label="Missing / duplicates" value={`${EDA.missingValues} / ${EDA.duplicateRows}`} note="Missing values / duplicate rows" />
         <Stat label="Target pairs after shift" value={EDA.pairsAfterShift.toLocaleString()} note="T2(t) paired with T2(t + 60 min)" />
         <Stat label="Mean T2" value={`${EDA.t2.mean} °C`} note={`SD ${EDA.t2.sd} °C`} />
-        <Stat label="T2 range" value={`${EDA.t2.min}–${EDA.t2.max} °C`} note={`Median ${EDA.t2.median} °C`} />
+        <Stat label="T2 range" value={`${Number(EDA.t2.min).toFixed(1)}–${Number(EDA.t2.max).toFixed(1)} °C`} note={`Median ${EDA.t2.median} °C`} />
         <Stat
           label="Mean |60-min change|"
           value={`${EDA.meanAbsChange60} °C`}
@@ -178,7 +177,7 @@ function DatasetSection() {
       </div>
       <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-ink-muted">
         <Info className="mt-0.5 size-3.5 shrink-0" />
-        Source: {EDA.source}. All numbers on this section and the next are computed from the CSV by <code className="font-mono">scripts/export_eda_summary.py</code>.
+        Source: {EDA.source}. All numbers on this section and the next are computed from the CSV by <code className="font-mono break-all">scripts/export_eda_summary.py</code>.
       </p>
     </Section>
   )

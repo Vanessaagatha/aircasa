@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { AppWindow, Box, DoorOpen, FlaskConical, Info, RotateCcw, Settings2, Sun, TriangleAlert, Wind } from 'lucide-react'
 import type { HourlyOutlook } from '@/types'
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, PageHeader, Segmented, Select, Skeleton, Toggle } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Notice, PageHeader, Segmented, Select, Skeleton, Toggle } from '@/components/ui'
 import { ChartTooltip, SeriesLegend, axisPropsFor, timeTick, useChartTheme } from '@/components/charts/chartTheme'
 import { useRooms } from '@/context/RoomsContext'
 import { useSettings } from '@/context/SettingsContext'
@@ -170,15 +170,14 @@ export default function SimulationPage() {
         }
       />
 
-      <div role="note" className="mb-6 flex gap-3 rounded-2xl border border-ochre-300 bg-ochre-50 px-5 py-4 text-[13px] leading-5 text-ochre-700">
-        <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-        <p>
-          <span className="font-semibold">Illustrative estimate — not a validated airflow or heat-transfer simulation.</span> Heat uses a rough single-zone
-          energy balance and airflow uses textbook empirical ventilation formulas; neither has been validated against measurements, and neither is
-          computational fluid dynamics. Use the ranges only to compare options qualitatively. This lab is separate from the AI forecast and does not
-          change its predictions.{dataDemo ? ' Inputs are demo data.' : ''}
-        </p>
-      </div>
+      <Notice
+        tone="caution"
+        icon={<TriangleAlert />}
+        title="Rough estimate, not a validated simulation."
+        details="Heat uses a rough single-zone energy balance and airflow uses textbook empirical ventilation formulas; neither has been validated against measurements, and neither is computational fluid dynamics. This lab is separate from the AI forecast and does not change its predictions."
+      >
+        Use it to compare options, not for exact numbers.{dataDemo ? ' Inputs are demo data.' : ''}
+      </Notice>
 
       {(reading.error || weather.error || outlook.error) && (
         <div className="mb-4">
