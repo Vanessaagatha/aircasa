@@ -64,7 +64,7 @@ export const Button = forwardRef<
         size === 'sm' && 'h-8 px-3 text-[13px]',
         size === 'md' && 'h-10 px-4 text-sm',
         size === 'lg' && 'h-12 px-6 text-[15px]',
-        variant === 'primary' && 'bg-breeze-800 text-white hover:bg-breeze-900',
+        variant === 'primary' && 'bg-breeze-800 text-white hover:bg-breeze-900 dark:bg-[#e8f1ee] dark:text-[#0e1411] dark:shadow-[0_6px_24px_-8px_rgba(90,209,230,0.5)] dark:hover:bg-white',
         variant === 'secondary' && 'border border-line-strong bg-surface text-ink hover:bg-breeze-50',
         variant === 'ghost' && 'text-ink-soft hover:bg-breeze-50 hover:text-ink',
         variant === 'danger' && 'border border-clay-100 bg-surface text-clay-700 hover:bg-clay-50',

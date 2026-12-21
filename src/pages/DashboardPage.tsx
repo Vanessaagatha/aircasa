@@ -12,6 +12,8 @@ import { WeatherIcon } from '@/features/environment/WeatherIcon'
 import { RoomCard } from '@/features/rooms/RoomCard'
 import { RoomPreview } from '@/features/rooms/RoomPreview'
 import { ForecastProvenance } from '@/features/prediction/ForecastProvenance'
+import { AirflowField } from '@/features/landing/AirflowField'
+import { ThermalScale } from '@/components/Thermal'
 import { ChartTooltip, axisPropsFor, timeTick, useChartTheme } from '@/components/charts/chartTheme'
 import { conditionLabel, fmtDelta, fmtRelative, fmtTemp, pm25Category } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -105,12 +107,22 @@ function RoomGlance({ room }: { room: Room }) {
   const recs = guidance.result?.recommendations ?? []
   const top = recs[0]
   const pm = pm25Category(w?.pm25 ?? null)
+  const dark = useSettings().resolvedTheme === 'dark'
+  const predicted = p?.status === 'ok' ? p.predictedTempC : null
+  // the air behind the number takes the room's temperature: 24 °C reads cool, 34 °C hot
+  const warmth = indoor == null ? 0.5 : Math.min(1, Math.max(0, (indoor - 24) / 10)) * 0.9 + 0.05
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
       {/* Left: the number and where it is heading */}
       <div className="flex flex-col gap-4">
-        <Card className="p-6 sm:p-8">
+        <Card className="relative isolate overflow-hidden p-6 sm:p-8">
+          {dark && (
+            <>
+              <AirflowField className="absolute inset-0 -z-20 size-full" bg="#131b17" density={0.55} alpha={0.55} warmth={warmth} speed={0.7} interactive />
+              <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#131b17_0%,rgba(19,27,23,0.75)_45%,rgba(19,27,23,0.2)_100%)]" aria-hidden />
+            </>
+          )}
           <p className="text-[13px] text-ink-muted">Indoor now</p>
           {reading.loading ? (
             <Skeleton className="mt-3 h-20 w-56" />
@@ -126,6 +138,7 @@ function RoomGlance({ room }: { room: Room }) {
             <p className="tabular mt-1 text-[72px] leading-none font-semibold tracking-[-0.04em] sm:text-[96px]">{fmtTemp(indoor)}</p>
           )}
           <ForecastLine p={p} loading={prediction.loading} />
+          {indoor != null && <ThermalScale now={indoor} next={predicted} caption="● now   ○ in 60 min" className="mt-6 max-w-md" />}
         </Card>
 
         <Card className="flex flex-1 flex-col p-5 sm:p-6">
@@ -164,11 +177,13 @@ function RoomGlance({ room }: { room: Room }) {
             to="/app/guidance"
             className={cn(
               'group block rounded-2xl p-5 shadow-card transition-transform hover:-translate-y-0.5',
-              top.severity === 'caution' ? 'bg-ochre-500 text-white' : 'bg-breeze-700 text-white dark:bg-breeze-800',
+              top.severity === 'caution'
+                ? 'bg-ochre-500 text-white dark:bg-ochre-500/12 dark:text-ochre-700 dark:ring-1 dark:ring-ochre-500/40 dark:shadow-[0_0_40px_-16px_rgba(246,182,73,0.6)]'
+                : 'bg-breeze-700 text-white dark:bg-breeze-600/10 dark:text-breeze-700 dark:ring-1 dark:ring-breeze-600/35 dark:shadow-[0_0_40px_-16px_rgba(127,214,164,0.6)]',
             )}
           >
             <p className="text-[11px] font-semibold tracking-[0.1em] uppercase opacity-80">{top.severity === 'caution' ? 'Caution' : 'Consider'}</p>
-            <p className="mt-1 text-[19px] leading-snug font-semibold">{top.title}</p>
+            <p className="mt-1 text-[19px] leading-snug font-semibold dark:text-ink">{top.title}</p>
             <p className="mt-1 text-[13px] leading-5 opacity-90">{top.detectedCondition}</p>
             <p className="mt-3 inline-flex items-center gap-1 text-xs font-medium opacity-90">
               {recs.length > 1 ? `${recs.length - 1} more` : 'Why'} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -307,7 +322,7 @@ function TrendChart({ room, p }: { room: Room; p: Prediction | null | undefined 
 
 function Tile({ icon, label, value, note, loading, title }: { icon: ReactNode; label: string; value: string; note?: string; loading?: boolean; title?: string }) {
   return (
-    <div className="rounded-2xl border border-linen-100 bg-linen-50 p-4" title={title}>
+    <div className="rounded-2xl border border-linen-100 bg-linen-50 p-4 dark:border-line dark:bg-surface" title={title}>
       <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
         {icon}
         {label}

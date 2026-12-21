@@ -8,24 +8,16 @@ import { useAuth } from '@/context/AuthContext'
 import { useHousehold } from '@/context/HouseholdContext'
 import { DEMO_ACCOUNT, DEMO_MEMBER, validateEmail, validatePassword } from '@/services/authService'
 import { RoomPreview } from '@/features/rooms/RoomPreview'
+import { AirflowField } from '@/features/landing/AirflowField'
 import { demoRooms } from '@/data/demoRooms'
 
 function AuthLayout({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <aside className="relative hidden overflow-hidden bg-[#163626] p-10 text-white lg:flex lg:flex-col">
-        <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.18]" aria-hidden preserveAspectRatio="none" viewBox="0 0 600 800">
-          {Array.from({ length: 9 }, (_, i) => (
-            <path
-              key={i}
-              d={`M-20 ${120 + i * 75} C 120 ${80 + i * 75}, 240 ${170 + i * 75}, 380 ${120 + i * 75} S 600 ${90 + i * 75}, 640 ${130 + i * 75}`}
-              fill="none"
-              stroke="#93b89c"
-              strokeWidth="1.4"
-            />
-          ))}
-        </svg>
+      <aside className="relative isolate hidden overflow-hidden border-r border-white/10 bg-[#0e1411] p-10 text-white lg:flex lg:flex-col">
+        <AirflowField className="absolute inset-0 -z-20 size-full" bg="#0e1411" density={0.8} interactive />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_60%_at_40%_55%,rgba(14,20,17,0.85),rgba(14,20,17,0.35)_75%)]" aria-hidden />
         <Link to="/" className="relative inline-flex items-center gap-2.5">
           <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
             <rect width="32" height="32" rx="9" fill="#f0f5f1" />
@@ -36,16 +28,16 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle: Re
           <span className="text-[15px] font-semibold">AirCasa</span>
         </Link>
         <div className="relative mt-auto mb-auto max-w-md">
-          <div className="mb-8 rounded-3xl bg-white/6 p-6 ring-1 ring-white/10 backdrop-blur-sm">
-            <RoomPreview room={demoRooms[1]} className="mx-auto h-48 w-full" forceTheme="light" />
+          <div className="mb-8 rounded-3xl bg-white/[0.04] p-6 ring-1 ring-white/10 backdrop-blur-md">
+            <RoomPreview room={demoRooms[1]} className="mx-auto h-48 w-full" forceTheme="dark" />
           </div>
           <p className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">Understand your space. Predict your environment. Make smarter decisions.</p>
-          <p className="mt-4 text-[15px] leading-7 text-[#bdd4c3]">
+          <p className="mt-4 text-[15px] leading-7 text-white/60">
             Model each room, follow indoor and outdoor conditions, and decide together with your household when to open windows, draw the
             curtains or switch on the fan.
           </p>
         </div>
-        <p className="relative text-xs text-[#93b89c]">BINUS University CS–AI prototype. Accounts are stored only in this browser.</p>
+        <p className="relative text-xs text-white/40">BINUS University CS–AI prototype. Accounts are stored only in this browser.</p>
       </aside>
 
       {/* Form */}

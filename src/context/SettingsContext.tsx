@@ -16,7 +16,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     homeType: 'townhouse',
     floors: 2,
   },
-  theme: 'system',
+  theme: 'dark',
+  uiVersion: 2,
   reduceMotion: false,
   compactLayout: false,
   notifications: {
@@ -69,6 +70,8 @@ function loadSettings(): AppSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...s,
+    // the dark "visible air" look is applied once to settings saved before it existed; later choices stick
+    ...((s.uiVersion ?? 0) < 2 ? { theme: 'dark' as const, uiVersion: 2 } : {}),
     home: { ...DEFAULT_SETTINGS.home, ...s.home },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...s.notifications },
     thresholds: { ...DEFAULT_SETTINGS.thresholds, ...s.thresholds },
