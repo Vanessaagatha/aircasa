@@ -52,6 +52,8 @@ export interface RoomViewer3DProps {
   showAppliances?: boolean
   /** let the page behind show through the canvas (landing hero) */
   transparent?: boolean
+  /** render in this theme regardless of the app setting (the landing page is always dark) */
+  forceTheme?: 'light' | 'dark'
 }
 
 function ToolButton({ active, onClick, label, children }: { active?: boolean; onClick: () => void; label: string; children: ReactNode }) {
@@ -88,9 +90,10 @@ export default function RoomViewer3D({
   hideCaptions = false,
   showAppliances = false,
   transparent = false,
+  forceTheme,
 }: RoomViewer3DProps) {
   const { resolvedTheme, settings: appSettings } = useSettings()
-  const dark = resolvedTheme === 'dark'
+  const dark = (forceTheme ?? resolvedTheme) === 'dark'
   const reduceMotion = appSettings.reduceMotion
   const [view, setView] = useState<CameraView>('perspective')
   const [nonce, setNonce] = useState(0)

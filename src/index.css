@@ -82,7 +82,9 @@
 }
 
 /* Dark theme: same token names, re-stepped for a dark surface. */
-:root.dark {
+/* `.dark` on an element (the landing page) gives that subtree the dark tokens too */
+:root.dark,
+.dark {
   --color-canvas: #0e1411;
   --color-surface: #151d18;
   --color-ink: #e6ede8;
