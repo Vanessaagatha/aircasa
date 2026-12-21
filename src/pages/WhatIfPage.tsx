@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowUpRight, Box, Calculator, FlaskConical, Info, Minus, RotateCcw, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Select, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, Notice, PageHeader, Select, Skeleton } from '@/components/ui'
 import { useRooms } from '@/context/RoomsContext'
 import { useSettings } from '@/context/SettingsContext'
 import { useCurrentWeather, useLatestReading } from '@/features/environment/useEnvironment'
@@ -230,15 +230,13 @@ function WhatIf({ room }: { room: Room }) {
         }
       />
 
-      <div role="note" className="mb-6 flex flex-col gap-2 rounded-2xl border border-mist-200 bg-mist-50 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
-        <span className="inline-flex shrink-0 items-center gap-2 text-[13px] font-bold tracking-wide text-mist-700">
-          <Calculator className="size-4" /> ILLUSTRATIVE INPUT-BASED SCENARIO ANALYSIS
-        </span>
-        <span className="text-[13px] leading-5 text-ink-soft">
-          This shows how the selected method responds to the values you set. It is not a physical simulation. Opening windows, running fans or closing
-          curtains are not model inputs, so the forecast cannot show their effect — only the inputs listed below change it.
-        </span>
-      </div>
+      <Notice
+        icon={<Calculator />}
+        title="Illustrative."
+        details="This shows how the selected method responds to the values you set. It is not a physical simulation. Opening windows, running fans or closing curtains are not model inputs, so the forecast cannot show their effect."
+      >
+        Only the inputs below change the forecast.
+      </Notice>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,420px)_1fr]">
         <Card>

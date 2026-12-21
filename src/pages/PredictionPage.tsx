@@ -13,7 +13,7 @@ import {
   Thermometer,
   TriangleAlert,
 } from 'lucide-react'
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, Segmented, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Notice, PageHeader, Segmented, Skeleton } from '@/components/ui'
 import { useRooms } from '@/context/RoomsContext'
 import { useForecastHistory, usePrediction } from '@/features/prediction/usePrediction'
 import { ForecastChart } from '@/features/prediction/ForecastChart'
@@ -94,22 +94,19 @@ export default function PredictionPage() {
       <>
 
       {!isDemo && demoInputs && p?.status === 'ok' && (
-        <div role="note" className="mb-6 flex flex-col gap-2 rounded-2xl border border-breeze-200 bg-breeze-50 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
-          <span className="inline-flex shrink-0 items-center gap-2 text-[13px] font-bold tracking-wide text-breeze-700">TRAINED MODEL · DEMO INPUTS</span>
-          <span className="text-[13px] leading-5 text-ink-soft">
-            The forecast comes from the trained model on the AirCasa backend, but the readings it uses are synthetic demo data. No sensor is connected.
-          </span>
-        </div>
+        <Notice tone="ok" title="Trained model, demo readings." details="The forecast comes from the trained model on the AirCasa backend, but the readings it uses are synthetic demo data.">
+          No sensor is connected.
+        </Notice>
       )}
       {isDemo && (
-        <div role="note" className="mb-6 flex flex-col gap-2 rounded-2xl border border-ochre-300 bg-ochre-50 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
-          <span className="inline-flex items-center gap-2 text-[13px] font-bold tracking-wide text-ochre-700">
-            <FlaskConical className="size-4" /> DEMO DATA — NOT A REAL MODEL PREDICTION
-          </span>
-          <span className="text-[13px] leading-5 text-ochre-700/90">
-            Readings are synthetic. In this mode only the persistence baseline and the labelled demo formula can run; trained models need the backend. No accuracy is claimed.
-          </span>
-        </div>
+        <Notice
+          tone="caution"
+          icon={<FlaskConical />}
+          title="Demo data, not a model prediction."
+          details="Readings are synthetic. In this mode only the persistence baseline and the labelled demo formula can run; trained models need the backend. No accuracy is claimed."
+        >
+          Trained models need the backend.
+        </Notice>
       )}
 
       {prediction.error && (

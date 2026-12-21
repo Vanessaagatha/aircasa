@@ -39,9 +39,9 @@ export default function DashboardPage() {
     <div>
       {/* Eyebrow + quick actions */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">
-          <span>{selectedRoom ? selectedRoom.name : 'No room'}</span>
-          {demo && <DemoLabel className="ml-1 normal-case tracking-normal" />}
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">{selectedRoom ? selectedRoom.name : 'Overview'}</h1>
+          {demo && <DemoLabel />}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/app/prediction">
@@ -114,9 +114,9 @@ function RoomGlance({ room }: { room: Room }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-      {/* Left: the number and where it is heading */}
-      <div className="flex flex-col gap-4">
-        <Card className="relative isolate overflow-hidden p-6 sm:p-8">
+      {/* Left: the number and where it is heading. On phones the columns dissolve so the action comes right after the number. */}
+      <div className="flex flex-col gap-4 max-lg:contents">
+        <Card className="relative isolate overflow-hidden p-6 max-lg:order-1 sm:p-8">
           {dark && (
             <>
               <AirflowField className="absolute inset-0 -z-20 size-full" bg="#131b17" density={0.55} alpha={0.55} warmth={warmth} speed={0.7} interactive />
@@ -141,7 +141,7 @@ function RoomGlance({ room }: { room: Room }) {
           {indoor != null && <ThermalScale now={indoor} next={predicted} caption="● now   ○ in 60 min" className="mt-6 max-w-md" />}
         </Card>
 
-        <Card className="flex flex-1 flex-col p-5 sm:p-6">
+        <Card className="flex flex-1 flex-col p-5 max-lg:order-3 sm:p-6">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h2 className="text-[15px] font-semibold">Last 6 hours → next hour</h2>
             <Link to="/app/prediction" className="text-xs font-medium text-breeze-700 hover:underline">
@@ -154,8 +154,8 @@ function RoomGlance({ room }: { room: Room }) {
       </div>
 
       {/* Right: the room and what to do */}
-      <div className="flex flex-col gap-4">
-        <Card className="relative overflow-hidden p-4">
+      <div className="flex flex-col gap-4 max-lg:contents">
+        <Card className="relative overflow-hidden p-4 max-lg:order-5">
           <RoomPreview room={room} className="mx-auto h-48 w-full sm:h-56" />
           {w?.temperatureC != null && (
             <span className="absolute top-4 left-4 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-[11px] font-medium text-ink-soft backdrop-blur">
@@ -171,12 +171,12 @@ function RoomGlance({ room }: { room: Room }) {
         </Card>
 
         {guidance.loading ? (
-          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-28 w-full rounded-2xl max-lg:order-2" />
         ) : top ? (
           <Link
             to="/app/guidance"
             className={cn(
-              'group block rounded-2xl p-5 shadow-card transition-transform hover:-translate-y-0.5',
+              'group block rounded-2xl p-5 shadow-card transition-transform hover:-translate-y-0.5 max-lg:order-2',
               top.severity === 'caution'
                 ? 'bg-ochre-500 text-white dark:bg-ochre-500/12 dark:text-ochre-700 dark:ring-1 dark:ring-ochre-500/40 dark:shadow-[0_0_40px_-16px_rgba(246,182,73,0.6)]'
                 : 'bg-breeze-700 text-white dark:bg-breeze-600/10 dark:text-breeze-700 dark:ring-1 dark:ring-breeze-600/35 dark:shadow-[0_0_40px_-16px_rgba(127,214,164,0.6)]',
@@ -190,13 +190,13 @@ function RoomGlance({ room }: { room: Room }) {
             </p>
           </Link>
         ) : (
-          <Card className="p-5">
+          <Card className="p-5 max-lg:order-2">
             <p className="text-[11px] font-semibold tracking-[0.1em] text-ink-muted uppercase">All clear</p>
             <p className="mt-1 text-[17px] font-semibold">Nothing to do right now</p>
           </Card>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 max-lg:order-4">
           <Tile
             icon={<Droplets className="size-4" />}
             label="Humidity"
@@ -302,7 +302,7 @@ function TrendChart({ room, p }: { room: Room; p: Prediction | null | undefined 
           <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => timeTick(v, 7)} minTickGap={48} {...axis} />
           <YAxis domain={['dataMin - 0.5', 'dataMax + 0.5']} tickFormatter={(v: number) => `${v.toFixed(0)}°`} width={44} {...axis} />
           <Tooltip content={<ChartTooltip unit="°C" />} cursor={{ stroke: C.cursor, strokeWidth: 1 }} />
-          {now && <ReferenceLine x={now} stroke={C.refLabel} strokeDasharray="2 3" label={{ value: 'Now', position: 'insideTopLeft', fill: C.refLabel, fontSize: 11 }} />}
+          {now && <ReferenceLine x={now} stroke={C.refLabel} strokeDasharray="2 3" label={{ value: 'Now', position: 'insideBottomLeft', fill: C.refLabel, fontSize: 11 }} />}
           <Line type="monotone" dataKey="observed" name="Indoor" stroke={C.series.indoor} strokeWidth={2.5} dot={false} connectNulls={false} isAnimationActive={false} />
           <Line
             type="linear"

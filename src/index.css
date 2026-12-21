@@ -163,6 +163,14 @@ html {
   text-rendering: optimizeLegibility;
 }
 
+/* Grid items may shrink below their content's width, so a chart or long word never pushes a page wider than a phone.
+   Zero specificity: any min-w-* utility still wins. */
+@layer base {
+  main :where(.grid) > * {
+    min-width: 0;
+  }
+}
+
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
