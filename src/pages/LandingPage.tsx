@@ -1,21 +1,25 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, Box, ChartLine, CloudSun, Droplets, FlaskConical, Lightbulb, Menu, Moon, Thermometer, Users, Wallet, Wind, X } from 'lucide-react'
+import { Ban, Box, ChartLine, CloudSun, Lightbulb, Menu, Users, Wind, X } from 'lucide-react'
 import { Logo } from '@/components/Logo'
-import { ThemeToggle } from '@/components/ThemeToggle'
 import { useAuth } from '@/context/AuthContext'
-import { Button } from '@/components/ui'
 import { LazyRoomViewer } from '@/features/rooms/LazyRoomViewer'
 import { RoomPreview } from '@/features/rooms/RoomPreview'
-import heroDay from '@/assets/landing/hero-day.webp'
-import heroNight from '@/assets/landing/hero-night.webp'
-import whoFor from '@/assets/landing/who-for.webp'
-import ctaSunset from '@/assets/landing/cta-sunset.webp'
+import { AirflowField } from '@/features/landing/AirflowField'
+import { THERMAL } from '@/features/landing/thermal'
 import { demoRooms } from '@/data/demoRooms'
 import { cn } from '@/lib/utils'
 
+/**
+ * Landing page, always dark: "air made visible". A live airflow field, the 3D room floating in it,
+ * and a thermal colour ramp (cool → hot) used as the one accent throughout.
+ */
+
 // the hero shows a furnished bedroom; only ceiling-mounted appliances are drawn so they do not collide with furniture
 const heroRoom = { ...demoRooms[0], appliances: (demoRooms[0].appliances ?? []).filter((a) => a.type === 'ceiling-fan' || a.type === 'lighting') }
+
+const RAMP_CSS = `linear-gradient(90deg, ${THERMAL.join(', ')})`
+const BG = '#0e1411'
 
 const NAV = [
   { href: '#features', label: 'Features' },
@@ -25,19 +29,13 @@ const NAV = [
 ]
 
 const STEPS = [
-  { title: 'Measure', body: 'Size, windows and direction.' },
-  { title: 'Connect', body: 'Room sensor plus local weather.' },
+  { title: 'Measure', body: 'Size, windows and the direction the room faces.' },
+  { title: 'Connect', body: 'A room sensor plus local weather.' },
   { title: 'Forecast', body: 'Machine learning predicts the next hour.' },
   { title: 'Decide', body: 'One clear suggestion, with the reason.' },
 ]
 
-/** Each benefit wears the colour its topic has inside the app. */
-const BENEFITS: { icon: ComponentType<{ className?: string }>; title: string; body: string; tint: string; ink: string }[] = [
-  { icon: Thermometer, title: 'See heat coming', body: 'Before the evening gets uncomfortable.', tint: 'bg-clay-100', ink: 'text-clay-700' },
-  { icon: Droplets, title: 'Read humidity', body: 'Why a room feels stuffy.', tint: 'bg-mist-100', ink: 'text-mist-700' },
-  { icon: Wallet, title: 'Cool deliberately', body: 'Air, shade, fan or AC?', tint: 'bg-ochre-100', ink: 'text-ochre-700' },
-  { icon: Moon, title: 'Open windows on time', body: 'Compare inside and outside air.', tint: 'bg-[#e5dcf5] dark:bg-forecast-50', ink: 'text-forecast-700' },
-]
+const BENEFITS = ['See heat coming before the evening', 'Understand why a room feels stuffy', 'Choose between air, shade, fan or AC', 'Open windows at the right time']
 
 const LIMITS = [
   'Airflow arrows are illustrative, not a physics simulation.',
@@ -47,185 +45,206 @@ const LIMITS = [
   'A household aid, not a fix for city-wide heat.',
 ]
 
+function PrimaryButton({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex h-12 items-center rounded-full bg-[#e8f1ee] px-6 text-[15px] font-semibold text-[#0e1411] shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_8px_30px_-6px_rgba(90,209,230,0.55)] transition-transform hover:-translate-y-0.5">
+      {children}
+    </span>
+  )
+}
+
+function GhostButton({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex h-12 items-center rounded-full px-6 text-[15px] font-medium text-white/85 ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-white/5 hover:text-white">
+      {children}
+    </span>
+  )
+}
+
 export default function LandingPage() {
   const [menu, setMenu] = useState(false)
   const { user } = useAuth()
   const startTo = user ? '/app' : '/register'
+
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="dark min-h-screen bg-canvas text-ink selection:bg-[#5ad1e6]/30">
       {/* Navigation */}
-      <header className="sticky top-0 z-40 border-b border-white/40 bg-surface/70 backdrop-blur-md dark:border-line/60">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+      <header className="fixed inset-x-0 top-0 z-40 px-3 sm:px-5">
+        <div className="mx-auto mt-3 flex h-14 max-w-6xl items-center justify-between rounded-full border border-white/10 bg-[#0e1411]/60 px-3 pl-4 backdrop-blur-xl">
           <Link to="/" aria-label="AirCasa home">
             <Logo />
           </Link>
           <nav className="hidden items-center gap-7 md:flex" aria-label="Landing">
             {NAV.map((n) => (
-              <a key={n.href} href={n.href} className="text-sm text-ink-soft hover:text-ink">
+              <a key={n.href} href={n.href} className="text-sm text-white/65 transition-colors hover:text-white">
                 {n.label}
               </a>
             ))}
           </nav>
           <div className="flex items-center gap-1.5">
-            <ThemeToggle />
             {user ? (
-              <Link to="/app" className="hidden sm:block">
-                <Button variant="primary" size="sm">
-                  Open dashboard
-                </Button>
+              <Link to="/app" className="hidden rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white ring-1 ring-white/15 hover:bg-white/15 sm:block">
+                Open dashboard
               </Link>
             ) : (
               <>
-                <Link to="/login" className="hidden sm:block">
-                  <Button variant="ghost" size="sm">
-                    Log in
-                  </Button>
+                <Link to="/login" className="hidden rounded-full px-4 py-2 text-sm text-white/75 hover:text-white sm:block">
+                  Log in
                 </Link>
-                <Link to="/register" className="hidden sm:block">
-                  <Button variant="primary" size="sm">
-                    Sign up
-                  </Button>
+                <Link to="/register" className="hidden rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white ring-1 ring-white/15 hover:bg-white/15 sm:block">
+                  Sign up
                 </Link>
               </>
             )}
-            <button className="rounded-lg p-2 text-ink-soft hover:bg-breeze-50 md:hidden" onClick={() => setMenu((m) => !m)} aria-label="Toggle menu" aria-expanded={menu}>
+            <button className="rounded-full p-2 text-white/75 hover:bg-white/10 md:hidden" onClick={() => setMenu((m) => !m)} aria-label="Toggle menu" aria-expanded={menu}>
               {menu ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
           </div>
         </div>
         {menu && (
-          <nav className="border-t border-line bg-surface px-5 py-3 md:hidden" aria-label="Landing mobile">
+          <nav className="mx-auto mt-2 max-w-6xl rounded-3xl border border-white/10 bg-[#0e1411]/95 p-4 backdrop-blur-xl md:hidden" aria-label="Landing mobile">
             {NAV.map((n) => (
-              <a key={n.href} href={n.href} onClick={() => setMenu(false)} className="block py-2 text-sm text-ink-soft">
+              <a key={n.href} href={n.href} onClick={() => setMenu(false)} className="block py-2 text-sm text-white/75">
                 {n.label}
               </a>
             ))}
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="mt-3 flex gap-2">
               {!user && (
-                <Link to="/login">
-                  <Button className="w-full">Log in</Button>
+                <Link to="/login" className="flex-1 rounded-full py-2 text-center text-sm text-white ring-1 ring-white/20">
+                  Log in
                 </Link>
               )}
-              <Link to={user ? '/app' : '/register'} className={user ? 'col-span-2' : ''}>
-                <Button variant="primary" className="w-full">
-                  {user ? 'Open dashboard' : 'Sign up'}
-                </Button>
+              <Link to={user ? '/app' : '/register'} className="flex-1 rounded-full bg-white py-2 text-center text-sm font-semibold text-[#0e1411]">
+                {user ? 'Open dashboard' : 'Sign up'}
               </Link>
             </div>
           </nav>
         )}
       </header>
 
-      {/* Hero: the rotating 3D room standing in front of the painted street (night street in dark mode) */}
-      <section className="relative -mt-16 overflow-hidden">
-        <div className="absolute inset-0" aria-hidden>
-          <img src={heroDay} alt="" className="size-full object-cover object-[70%_55%] dark:hidden" fetchPriority="high" />
-          <img src={heroNight} alt="" className="hidden size-full object-cover object-[70%_55%] dark:block" loading="lazy" />
-          {/* soften the picture behind the text: top-down on phones, left-to-right on large screens */}
-          <div className="absolute inset-0 bg-gradient-to-b from-canvas via-canvas/85 to-canvas/30 lg:bg-gradient-to-r lg:from-canvas lg:from-20% lg:via-canvas/70 lg:via-45% lg:to-canvas/5" />
-        </div>
-        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pt-28 pb-24 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:pt-36 lg:pb-32">
+      {/* Hero */}
+      <section className="relative isolate overflow-hidden">
+        <AirflowField className="absolute inset-0 -z-20 size-full" bg={BG} />
+        {/* keep the text side calm, let the air glow around the room */}
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(14,20,17,0.85)_0%,rgba(14,20,17,0.4)_50%,rgba(14,20,17,0.85)_100%)] lg:bg-[linear-gradient(90deg,rgba(14,20,17,0.9)_0%,rgba(14,20,17,0.45)_40%,transparent_65%,rgba(14,20,17,0.3)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-b from-transparent to-[#0e1411]" />
+        <div className="mx-auto grid min-h-[min(900px,100svh)] max-w-6xl items-center gap-10 px-5 pt-28 pb-16 lg:grid-cols-[1fr_1.05fr] lg:gap-8">
           <div>
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-surface/85 px-3 py-1 text-[13px] font-medium text-breeze-700 shadow-card backdrop-blur">
-              <span className="size-2 rounded-full bg-[#f6b649]" aria-hidden />
-              For first homes in Jakarta and nearby
+            <p className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 text-[13px] text-white/75 backdrop-blur">
+              <span className="relative flex size-2">
+                <span className="absolute inset-0 animate-ping rounded-full bg-[#7fd6a4] opacity-60 motion-reduce:animate-none" />
+                <span className="relative size-2 rounded-full bg-[#7fd6a4]" />
+              </span>
+              Indoor climate forecasting for Jakarta homes
             </p>
-            <h1 className="text-[42px] leading-[1.04] font-bold tracking-[-0.035em] text-ink sm:text-[54px] lg:text-[64px]">Know how your room will feel in an hour.</h1>
-            <p className="mt-5 max-w-md text-[18px] leading-7 text-ink-soft">Your room in 3D, a 60-minute temperature forecast, and one clear thing to do.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <h1 className="text-[44px] leading-[0.98] font-semibold tracking-[-0.045em] text-white sm:text-[62px] lg:text-[76px]">Know how your room will feel in an hour.</h1>
+            <p className="mt-6 max-w-md text-[18px] leading-7 text-white/65">A 3D model of your room, a machine-learning forecast for the next 60 minutes, and one clear thing to do about it.</p>
+            <div className="mt-9 flex flex-wrap gap-3">
               <Link to={startTo}>
-                <Button variant="primary" size="lg">
-                  Get started
-                </Button>
+                <PrimaryButton>Get started</PrimaryButton>
               </Link>
               <a href="#how">
-                <Button size="lg" className="bg-surface/85 backdrop-blur">
-                  See how it works
-                </Button>
+                <GhostButton>See how it works</GhostButton>
               </a>
             </div>
-            <p className="mt-6 flex items-center gap-2 text-[13px] text-ink-soft">
-              <FlaskConical className="size-3.5 text-ochre-500" />
-              Prototype running on demo data
+          </div>
+
+          {/* The room, floating in the air */}
+          <div className="relative mx-auto w-full max-w-[560px]">
+            <div className="absolute inset-[12%] -z-10 rounded-full bg-[radial-gradient(circle,rgba(90,209,230,0.22),rgba(246,182,73,0.10)_55%,transparent_72%)] blur-2xl" aria-hidden />
+            <div className="relative aspect-square">
+              <LazyRoomViewer room={heroRoom} furnished autoRotate toolbar={false} defaultLabels={false} showCompass={false} showAppliances transparent forceTheme="dark" />
+            </div>
+            <Hud className="top-[6%] left-0" label="Indoor now" value="29.4" tone={THERMAL[1]} />
+            <Hud className="right-0 bottom-[16%]" label="In 60 minutes" value="30.1" tone={THERMAL[2]} />
+            <ThermalScale now={29.4} next={30.1} />
+          </div>
+        </div>
+      </section>
+
+      {/* Measured facts about the model */}
+      <section className="border-y border-white/10 bg-white/[0.02]">
+        <dl className="mx-auto grid max-w-6xl gap-8 px-5 pt-10 pb-6 sm:grid-cols-3">
+          <Fact value="60 min" label="Forecast horizon, updated with every new reading" />
+          <Fact value="0.26 °C" label="Average error of the selected model on held-out test data" />
+          <Fact value="27%" label="Less error than assuming the temperature stays the same" />
+        </dl>
+        <p className="mx-auto max-w-6xl px-5 pb-8 text-[12px] text-white/40">Measured on the public UCI Appliances Energy dataset (a house in Belgium). Accuracy in Jakarta homes is not yet known.</p>
+      </section>
+
+      {/* Features */}
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
+        <h2 className="max-w-2xl text-[34px] leading-[1.05] font-semibold tracking-[-0.035em] text-white sm:text-[46px]">Everything about one room, in one place.</h2>
+        <div className="mt-12 grid gap-px overflow-hidden rounded-[28px] border border-white/10 bg-white/10 md:grid-cols-2 lg:grid-cols-3">
+          <Feature icon={Box} title="Your room in 3D" body="Built from a tape measure: size, windows, doors and orientation.">
+            <div className="grid w-full grid-cols-3 gap-2">
+              {demoRooms.map((r) => (
+                <RoomPreview key={r.id} room={r} forceTheme="dark" className="h-20 w-full" />
+              ))}
+            </div>
+          </Feature>
+          <Feature icon={ChartLine} title="60-minute forecast" body="Know an hour early if the room will warm up.">
+            <svg viewBox="0 0 240 80" className="h-20 w-full" aria-hidden>
+              <defs>
+                <linearGradient id="lp-spark" x1="0" x2="1">
+                  <stop offset="0" stopColor={THERMAL[0]} />
+                  <stop offset="1" stopColor={THERMAL[2]} />
+                </linearGradient>
+              </defs>
+              <path d="M4 60 C 30 58, 50 50, 80 52 S 130 40, 160 36" fill="none" stroke="url(#lp-spark)" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1="160" y1="8" x2="160" y2="76" stroke="rgba(255,255,255,0.25)" strokeDasharray="2 4" />
+              <circle cx="226" cy="22" r="11" fill={THERMAL[2]} opacity="0.18" />
+              <circle cx="226" cy="22" r="5" fill={THERMAL[2]} />
+            </svg>
+          </Feature>
+          <Feature icon={CloudSun} title="Inside and outside" body="Temperature, humidity, weather and PM2.5, side by side.">
+            <div className="flex items-end gap-6">
+              <Mini label="Inside" value="29.4°" color={THERMAL[2]} />
+              <Mini label="Outside" value="27.8°" color={THERMAL[0]} />
+              <Mini label="Humidity" value="68%" color={THERMAL[1]} />
+            </div>
+          </Feature>
+          <Feature icon={Wind} title="What-ifs" body="Compare windows open, closed or AC on.">
+            <div className="inline-flex rounded-full bg-white/[0.06] p-1 text-[13px] ring-1 ring-white/10">
+              {['Closed', 'Open', 'AC'].map((o, i) => (
+                <span key={o} className={cn('rounded-full px-3.5 py-1.5', i === 1 ? 'bg-white font-medium text-[#0e1411]' : 'text-white/60')}>
+                  {o}
+                </span>
+              ))}
+            </div>
+          </Feature>
+          <Feature icon={Lightbulb} title="Guidance you can check" body="Every suggestion shows the rule that produced it.">
+            <p className="w-full rounded-xl bg-white/[0.04] px-3 py-2.5 text-[13px] leading-5 text-white/70 ring-1 ring-white/10">
+              Outside is cooler, PM2.5 is fine, no rain soon
+              <br />
+              <span style={{ color: THERMAL[1] }}>Consider opening the windows</span>
             </p>
-          </div>
-
-          <div className="relative">
-            <div className="relative aspect-[5/4] overflow-hidden rounded-[32px] border border-white/70 bg-surface/45 shadow-lift backdrop-blur-[3px] dark:border-line dark:bg-canvas/55">
-              <LazyRoomViewer room={heroRoom} furnished autoRotate toolbar={false} defaultLabels={false} showCompass showAppliances transparent />
-              <p className="absolute top-4 left-4 rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-ink-muted ring-1 ring-line">Illustrative values, drag to rotate</p>
+          </Feature>
+          <Feature icon={Users} title="Decide together" body="Share rooms and comments with your household.">
+            <div className="flex -space-x-2">
+              {THERMAL.map((c, i) => (
+                <span key={c} className="grid size-9 place-items-center rounded-full text-[13px] font-semibold text-[#0e1411] ring-2 ring-[#121a16]" style={{ background: c }}>
+                  {'RBSA'[i]}
+                </span>
+              ))}
             </div>
-            {/* Illustrative readings, in the app's own colours */}
-            <div className="absolute -bottom-6 left-4 flex flex-wrap gap-2 sm:left-6">
-              <Reading label="Indoor now" value="29.4°C" className="bg-breeze-50 text-breeze-700" />
-              <Reading label="In 60 minutes" value="30.1°C" className="bg-forecast-50 text-forecast-700" />
-              <Reading label="Humidity" value="68%" className="hidden bg-mist-50 text-mist-700 sm:block" />
-            </div>
-          </div>
+          </Feature>
         </div>
       </section>
 
-      {/* Features: a bento whose colours match the app's data colours */}
-      <section id="features" className="bg-surface">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="text-3xl font-bold tracking-[-0.025em] sm:text-4xl">One room, all in one place</h2>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Tile className="bg-breeze-100 sm:col-span-2 lg:row-span-2" icon={Box} ink="text-breeze-700" title="Your room in 3D" body="Built from a tape measure: size, windows, doors and which way it faces.">
-              <div className="mt-4 grid grid-cols-3 gap-3">
-                {demoRooms.map((r) => (
-                  <div key={r.id} className="rounded-2xl bg-surface/80 p-2">
-                    <RoomPreview room={r} className="h-24 w-full sm:h-44" />
-                    <p className="mt-1 truncate text-center text-[12px] font-medium text-ink-soft">{r.name}</p>
-                  </div>
-                ))}
-              </div>
-            </Tile>
-            <Tile className="bg-[#e5dcf5] dark:bg-forecast-50" icon={ChartLine} ink="text-forecast-700" title="60-minute forecast" body="Know an hour early if it will warm up.">
-              <svg viewBox="0 0 200 56" className="mt-4 h-14 w-full" aria-hidden>
-                <path d="M4 40 C 30 38, 46 30, 70 32 S 110 22, 136 20" fill="none" className="stroke-forecast-500" strokeWidth="3" strokeLinecap="round" />
-                <line x1="136" y1="20" x2="186" y2="12" className="stroke-forecast-500" strokeWidth="2" strokeDasharray="2 5" strokeLinecap="round" opacity="0.6" />
-                <circle cx="186" cy="12" r="6" className="fill-forecast-500" />
-              </svg>
-            </Tile>
-            <Tile className="bg-mist-100" icon={CloudSun} ink="text-mist-700" title="Inside and outside" body="Temperature, humidity, weather and PM2.5, side by side." />
-            <Tile className="bg-ochre-100" icon={Wind} ink="text-ochre-700" title="What-ifs" body="Windows open, closed or AC, compared." />
-            <Tile className="bg-clay-100" icon={Users} ink="text-clay-700" title="Decide together" body="Share rooms with your household.">
-              <div className="mt-4 flex -space-x-2">
-                {[
-                  ['R', '#c7714f'],
-                  ['B', '#3d7a52'],
-                  ['S', '#7a5fb0'],
-                ].map(([l, c]) => (
-                  <span key={l} className="grid size-9 place-items-center rounded-full text-[13px] font-semibold text-white ring-2 ring-clay-100" style={{ background: c }}>
-                    {l}
-                  </span>
-                ))}
-              </div>
-            </Tile>
-            <div className="rounded-[28px] bg-[#255437] p-6 text-white dark:bg-breeze-800">
-              <span className="grid size-11 place-items-center rounded-2xl bg-white/15">
-                <Lightbulb className="size-5" />
-              </span>
-              <h3 className="mt-4 text-[18px] font-semibold">Guidance you can check</h3>
-              <p className="mt-1.5 text-[14px] leading-6 text-white/80">Every tip shows its rule and the data behind it.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How it works: a real sequence, so the steps are numbered */}
-      <section id="how" className="bg-[#1e4530] text-white dark:bg-[#10261b]">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="text-3xl font-bold tracking-[-0.025em] sm:text-4xl">How it works</h2>
-          <ol className="mt-12 grid gap-8 md:grid-cols-4 md:gap-6">
+      {/* How it works: a real sequence, so the steps are numbered; the line warms from cool to hot */}
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-5 pb-24">
+        <h2 className="text-[34px] leading-[1.05] font-semibold tracking-[-0.035em] text-white sm:text-[46px]">How it works</h2>
+        <div className="relative mt-14">
+          <div className="absolute top-[15px] right-0 left-0 hidden h-px md:block" style={{ background: RAMP_CSS }} aria-hidden />
+          <ol className="grid gap-10 md:grid-cols-4 md:gap-6">
             {STEPS.map((s, i) => (
-              <li key={s.title}>
-                <div className="flex items-center gap-3">
-                  <span className="tabular grid size-11 place-items-center rounded-full bg-[#f6b649] text-[17px] font-bold text-[#1e4530]">{i + 1}</span>
-                  {i < STEPS.length - 1 && <span className="hidden h-0.5 flex-1 rounded bg-[repeating-linear-gradient(90deg,rgb(246_182_73/0.6)_0_6px,transparent_6px_12px)] md:block" />}
-                </div>
-                <h3 className="mt-4 text-[18px] font-semibold">{s.title}</h3>
-                <p className="mt-1 text-[14px] leading-6 text-white/75">{s.body}</p>
+              <li key={s.title} className="relative">
+                <span className="tabular relative grid size-8 place-items-center rounded-full text-[13px] font-bold text-[#0e1411]" style={{ background: THERMAL[i], boxShadow: `0 0 24px ${THERMAL[i]}66` }}>
+                  {i + 1}
+                </span>
+                <h3 className="mt-5 text-[19px] font-semibold text-white">{s.title}</h3>
+                <p className="mt-1.5 text-[15px] leading-6 text-white/60">{s.body}</p>
               </li>
             ))}
           </ol>
@@ -233,100 +252,124 @@ export default function LandingPage() {
       </section>
 
       {/* Who it's for */}
-      <section id="who" className="mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-[0.85fr_1.15fr] lg:items-center lg:gap-14">
-        <img src={whoFor} alt="A young couple in their new home on a hot afternoon, one opening the window" loading="lazy" className="aspect-[4/5] w-full rounded-[32px] object-cover shadow-lift" />
-        <div>
-          <h2 className="text-3xl font-bold tracking-[-0.025em] sm:text-4xl">For first-time homeowners</h2>
-          <p className="mt-4 max-w-md text-[16px] leading-7 text-ink-soft">Close-packed, hot and humid homes. AirCasa shows how each room behaves through the day.</p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            {BENEFITS.map((b) => (
-              <div key={b.title} className={cn('rounded-[24px] p-5', b.tint)}>
-                <span className={cn('grid size-10 place-items-center rounded-xl bg-surface/80', b.ink)}>
-                  <b.icon className="size-5" />
-                </span>
-                <h3 className="mt-4 text-[16px] font-semibold">{b.title}</h3>
-                <p className="mt-1 text-[14px] leading-6 text-ink-soft">{b.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Limitations */}
-      <section id="limits" className="border-t border-line bg-surface">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-[0.9fr_1.1fr]">
-          <div>
-            <h2 className="text-3xl font-bold tracking-[-0.025em] sm:text-4xl">What AirCasa does not do</h2>
-            <p className="mt-4 text-[16px] leading-7 text-ink-soft">Honest limits of this prototype.</p>
-          </div>
+      <section id="who" className="scroll-mt-20 border-y border-white/10 bg-white/[0.02]">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-24 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
+          <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.035em] text-white sm:text-[46px]">Built for first homes in hot, humid, close-packed neighbourhoods.</h2>
           <ul className="space-y-3">
-            {LIMITS.map((l) => (
-              <li key={l} className="flex gap-3 rounded-2xl border border-line bg-canvas p-4 text-[14px] leading-6 text-ink-soft">
-                <Ban className="mt-1 size-4 shrink-0 text-ink-muted" />
-                {l}
+            {BENEFITS.map((b, i) => (
+              <li key={b} className="flex items-center gap-3 text-[16px] text-white/75">
+                <span className="h-px w-6 shrink-0" style={{ background: THERMAL[i] }} aria-hidden />
+                {b}
               </li>
             ))}
           </ul>
         </div>
       </section>
 
-      {/* CTA: the neighbourhood at sunset */}
-      <section className="mx-auto max-w-6xl px-5 pb-20">
-        <div className="relative isolate overflow-hidden rounded-[32px] px-8 py-14 text-white sm:px-12 sm:py-20">
-          <img src={ctaSunset} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover object-right" />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#163626]/85 via-[#163626]/45 to-transparent" aria-hidden />
-          <h2 className="max-w-md text-3xl font-bold tracking-[-0.025em] sm:text-4xl">Start with the room you sleep in</h2>
-          <p className="mt-2 max-w-lg text-[16px] leading-6 text-white/85">Three demo rooms are ready.</p>
-          <Link to={startTo} className="mt-7 inline-block">
-            <Button size="lg" className="border-transparent bg-white text-[#1e4530] hover:bg-[#f0f5f1]">
-              Get started
-            </Button>
+      {/* Limitations */}
+      <section id="limits" className="mx-auto grid max-w-6xl scroll-mt-20 gap-10 px-5 py-24 lg:grid-cols-[0.9fr_1.1fr]">
+        <div>
+          <h2 className="text-[34px] leading-[1.05] font-semibold tracking-[-0.035em] text-white sm:text-[46px]">What it does not do</h2>
+          <p className="mt-4 text-[16px] text-white/55">Honest limits of this prototype.</p>
+        </div>
+        <ul className="divide-y divide-white/10 rounded-[24px] border border-white/10">
+          {LIMITS.map((l) => (
+            <li key={l} className="flex gap-3 px-5 py-4 text-[15px] leading-6 text-white/65">
+              <Ban className="mt-1 size-4 shrink-0 text-white/35" />
+              {l}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* CTA */}
+      <section className="px-5 pb-24">
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[32px] border border-white/10 px-8 py-20 text-center sm:py-28">
+          <AirflowField className="absolute inset-0 -z-20 size-full" bg={BG} density={0.7} />
+          <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_55%_65%_at_50%_50%,rgba(14,20,17,0.88),rgba(14,20,17,0.3)_80%)]" aria-hidden />
+          <h2 className="mx-auto max-w-2xl text-[34px] leading-[1.05] font-semibold tracking-[-0.035em] text-white sm:text-[52px]">Start with the room you sleep in.</h2>
+          <p className="mt-4 text-[17px] text-white/60">Three demo rooms are ready to explore.</p>
+          <Link to={startTo} className="mt-9 inline-block">
+            <PrimaryButton>Get started</PrimaryButton>
           </Link>
         </div>
       </section>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-[13px] text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+      <footer className="border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-[13px] text-white/45 sm:flex-row sm:items-center sm:justify-between">
           <Logo />
-          <p>Computer Science – Artificial Intelligence project, BINUS University. Prototype, not a certified device.</p>
+          <p>Computer Science – Artificial Intelligence project, BINUS University. Prototype running on demo data, not a certified device.</p>
         </div>
       </footer>
     </div>
   )
 }
 
-function Reading({ label, value, className }: { label: string; value: string; className?: string }) {
+/** Floating readout next to the 3D room (illustrative values). */
+function Hud({ label, value, tone, className }: { label: string; value: string; tone: string; className?: string }) {
   return (
-    <div className={cn('rounded-2xl px-4 py-3 shadow-lift ring-2 ring-white/80 dark:ring-line', className)}>
-      <p className="text-[11px] font-medium opacity-80">{label}</p>
-      <p className="tabular text-xl font-bold tracking-tight">{value}</p>
+    <div className={cn('absolute rounded-2xl border border-white/12 bg-[#0e1411]/70 px-4 py-3 backdrop-blur-md', className)}>
+      <p className="flex items-center gap-1.5 text-[11px] text-white/55">
+        <span className="size-1.5 rounded-full" style={{ background: tone }} />
+        {label}
+      </p>
+      <p className="tabular mt-0.5 text-[26px] leading-none font-semibold tracking-[-0.02em] text-white">
+        {value}
+        <span className="text-[15px] text-white/50">°C</span>
+      </p>
     </div>
   )
 }
 
-function Tile({
-  icon: Icon,
-  title,
-  body,
-  ink,
-  className,
-  children,
-}: {
-  icon: ComponentType<{ className?: string }>
-  title: string
-  body: string
-  ink: string
-  className?: string
-  children?: ReactNode
-}) {
+/** Where "now" and "in 60 minutes" sit on a 24–34 °C thermal scale. */
+function ThermalScale({ now, next, min = 24, max = 34 }: { now: number; next: number; min?: number; max?: number }) {
+  const pos = (v: number) => `${((v - min) / (max - min)) * 100}%`
   return (
-    <div className={cn('rounded-[28px] p-6', className)}>
-      <span className={cn('grid size-11 place-items-center rounded-2xl bg-surface/80', ink)}>
-        <Icon className="size-5" />
-      </span>
-      <h3 className="mt-4 text-[18px] font-semibold">{title}</h3>
-      <p className="mt-1.5 text-[14px] leading-6 text-ink-soft">{body}</p>
-      {children}
+    <div className="mx-auto mt-2 w-[86%]">
+      <div className="relative h-1.5 rounded-full" style={{ background: RAMP_CSS }}>
+        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0e1411] bg-white" style={{ left: pos(now) }} title="Now" />
+        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#0e1411]" style={{ left: pos(next) }} title="In 60 minutes" />
+      </div>
+      <div className="tabular mt-2 flex justify-between text-[11px] text-white/40">
+        <span>{min} °C</span>
+        <span>Illustrative values</span>
+        <span>{max} °C</span>
+      </div>
+    </div>
+  )
+}
+
+function Fact({ value, label }: { value: string; label: string }) {
+  return (
+    <div>
+      <dt className="tabular text-[40px] leading-none font-semibold tracking-[-0.04em] text-white">{value}</dt>
+      <dd className="mt-2 max-w-[18rem] text-[14px] leading-5 text-white/55">{label}</dd>
+    </div>
+  )
+}
+
+function Feature({ icon: Icon, title, body, children }: { icon: ComponentType<{ className?: string }>; title: string; body: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-6 bg-[#121a16] p-7">
+      <div className="flex min-h-20 items-center">{children}</div>
+      <div>
+        <h3 className="flex items-center gap-2 text-[17px] font-semibold text-white">
+          <Icon className="size-4 text-white/50" />
+          {title}
+        </h3>
+        <p className="mt-1.5 text-[14px] leading-6 text-white/55">{body}</p>
+      </div>
+    </div>
+  )
+}
+
+function Mini({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div>
+      <p className="text-[11px] text-white/45">{label}</p>
+      <p className="tabular text-[24px] leading-none font-semibold" style={{ color }}>
+        {value}
+      </p>
     </div>
   )
 }
